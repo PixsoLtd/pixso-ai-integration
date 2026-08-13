@@ -1,35 +1,46 @@
 ---
 name: pixso-design-editing
-description: Use when an agent needs to create, modify, inspect, or refine UI designs inside Pixso with Pixso MCP tools, including Pixso canvas editing, Pixso DSL or apply_design work, UI mockups, design review fixes, screenshot-based visual checks, node or frame updates, Pixso design drafts, interface design, visual mockups, canvas changes, or UI redesign requests.
+description: Use when an agent needs to create, modify, inspect, or refine UI designs inside Pixso with Pixso MCP tools, including Pixso canvas editing, eval_script property edits, Pixso DSL or apply_design work, UI mockups, design review fixes, screenshot-based visual checks, node or frame updates, Pixso design drafts, interface design, visual mockups, canvas changes, or UI redesign requests.
 metadata:
   version: "1.0.0"
 ---
 
 # Design Workflow
 
-## Tool Hierarchy
+## Tool Routing
 
-This skill exposes two tiers of UI design tools:
+Use Pixso MCP tools such as `eval_script`, `apply_design`, `fetch_context`, `query_nodes`, `check_layout`, and `take_screenshot` to inspect and edit the design. Do not delegate to another high-level design workflow.
 
-- **`ai_edit` (high-level)** — An upper-layer wrapper that delegates to the Pixso Agent to perform UI design. Use it when the user's request maps naturally to an AI-driven design operation and `ai_edit` is available in the tool list.
-- **Low-level tools** (`apply_design`, `fetch_context`, `query_nodes`, `check_layout`, `take_screenshot`, etc.) — Primitive canvas-editing tools that give fine-grained control. Use them when `ai_edit` is not available, the task requires precise DSL control, or the user explicitly wants step-by-step editing.
+## Unified Requirements-Planning Gate (blocking)
 
-### Rules for using `ai_edit`
+Assess requirement completeness before choosing any write tool. This gate takes precedence over every design-generation and write route:
 
-1. **Pass the raw prompt unchanged.** Do NOT restructure, rephrase, expand, summarize, or otherwise modify the user's original message before passing it as the `prompt` argument. The exact wording the user typed is the input.
-2. **Do not run the low-level workflow when using `ai_edit`.** The DSL preflight, `fetch_context`, `apply_design`, and related steps are for low-level tool flows. When `ai_edit` is used, skip those steps entirely.
-3. `ai_edit` is asynchronous and resolves only when the Pixso Agent workflow completes or fails. No further canvas calls are needed while it is running.
+1. Read only the minimum canvas context needed to assess the request. Do not explore styles, read the DSL references, or write to the canvas yet.
+2. For every request to create a page, design draft, interface, app, system, platform, module, multi-page experience, or complex structure, first read and follow [references/planning-clarification.md](references/planning-clarification.md) in full. Do not decide that the reference is unnecessary before reading it.
+3. Use that reference to assess whether the input is complete. If complete, ask nothing. If incomplete, ask one batch of no more than three material questions, then stop the current execution.
+4. After the user answers, combine the original request, the user's actual answers, and reliable canvas facts into the complete design requirement for this run. Apply clearly identified reasonable defaults only to unanswered non-critical details; do not start a second question batch.
+5. If the user requests planning, discussion, or no canvas changes yet, remain read-only and return a design plan. Otherwise, complete the requirement and only then enter the tool routing below and execute the design.
+
+Explicit property edits to existing nodes, purely read-only inspection, and simple compositional edits whose target, placement, and content are all clear may skip this gate. A request that requires the agent to decide page scope, major modules, core flow, or navigation structure must not skip it.
+
+After completing the unified requirements-planning gate, route the task as follows:
+
+- **Read-only inspection:** Use `fetch_context`, `query_nodes`, resource-reading tools, or screenshot tools, and read only the minimum scope required.
+- **Ordinary property edits on existing nodes:** When `eval_script` is available, prefer one `eval_script` call that reads, writes, and reads back the result. Ordinary properties include text, name, visibility, color, opacity, font size, dimensions, corner radius, and other properties that do not change node structure or resource bindings.
+- **Creation or structural edits:** Use `apply_design`. This includes creating nodes, pages, or modules; binding variables or shared styles; overriding component instance `props` / `descendants` or swapping instances; changing AutoLayout direction, sizing, or spacing semantics; and reparenting.
+- **Mixed requests:** Use `apply_design` for creation and structural work. Follow with `eval_script` only for non-overlapping ordinary property edits. Never write the same property through both tools in the same run.
+- If `eval_script` is unavailable, route edits to existing nodes through `apply_design` as well.
 
 ## DSL Preflight (blocking)
 
-**Only before running the low-level tool workflow** must the agent fully read the following two files. Until that is done, do not call low-level Pixso MCP tools such as `fetch_context`, `apply_design`, `query_nodes`, `check_layout`, or `take_screenshot`. This preflight does not apply when using `ai_edit`:
+**Only before calling `apply_design`, or writing or reviewing its operations DSL**, read the following two files in full. Until that is done, do not call `apply_design`. This preflight does not apply to `eval_script` or read-only tools:
 
 1. [references/dsl-rules.md](references/dsl-rules.md)
 2. [references/dsl-schema.ts](references/dsl-schema.ts)
 
-- Read both files in full with the Read tool. Do not read only `SKILL.md`, only the first few sections of `dsl-rules.md`, or skip `dsl-schema.ts`.
+- After entering the `apply_design` route, read both files in full with the Read tool. Do not read only `SKILL.md`, only the first few sections of `dsl-rules.md`, or skip `dsl-schema.ts`.
 - These two files are runtime instructions, not background reference; a successful `apply_design` response does not mean the output has passed schema validation.
-- Restore tasks (1:1 recreation / reconstruction) may skip the style guide, but if the task uses the low-level tool workflow it still **cannot** skip this preflight.
+- Restore tasks (1:1 recreation / reconstruction) may skip the style guide, but any use of `apply_design` still **cannot** skip this preflight.
 
 ## Critical Region Completion Contract
 
@@ -65,47 +76,83 @@ If the user asks for specs/design system/showcase board/component library, finis
 
 ## Workflow Steps
 
-1. `fetch_context()` → Identify current file, user selection, variables count, and component count. It does not return component ids. If the user refers to selected/current layer(s), call this first in the current turn.
+1. **Confirm the target.** If the current request already supplies confirmed target node IDs, use them directly; do not call `fetch_context` merely to reacquire the selection. Call `fetch_context()` when the user refers to current or selected layers but the IDE provides no usable IDs, or when you need names, types, file state, fonts, variable/component counts, or confirmation that nodes still exist.
 
-2. **Decision point** — Does the task need creative direction?
+2. **Complete the unified requirements-planning gate.** For creation requests covered at the top of this file, confirm that `planning-clarification.md` was read in full and either produced a no-question decision or completed one question batch whose answers have been merged. Otherwise stop immediately: do not enter steps 3-11 or call style-exploration tools or any canvas write tool.
+
+3. **Decision point** — Does the task need creative direction?
 
    - **R) Restore tasks** ("restore"/"one-to-one"/"1:1"/"recreate"/"match this"/"make editable" or `reference_mode=restore`):
      → Do not call `list_style_tags()`, `get_style_guide(...)`, or `load_guidelines(...)` before reconstruction.
      → Reconstruct from the source directly; no generic draft first. Use resources only when close; source fidelity wins.
+   - **E) Existing-node property edits** ("make it blue"/"replace this copy"/"increase the font size"/"hide this layer"/"rename this"):
+     → If the edit does not create nodes, bind resources, override instances, or change structure, skip steps 4-10, follow "Existing-node edits with `eval_script`" below, then go directly to step 11.
+     → If any part meets an `apply_design` fallback condition, return only that part to the normal workflow. Never write the same property with both tools.
    - **A) Creative tasks** (screens, dashboards, apps, landing pages):
      → `list_style_tags()` → `get_style_guide([...])` for inspiration
      → `load_guidelines(...)` as appropriate
-   - **B) Compositional tasks** ("add a button", "move this element"):
+   - **B) Compositional tasks** ("add a button", "add a card to this section"):
      → `load_guidelines("design-system")` → Use existing component styles
 
-3. `read_variables()` + `read_styles()` + `read_components()` → Read design tokens, shared styles, and reusable component inventory. Use `$variableName` for variables, `$style/...` for shared styles, and component `id` values from `read_components()` for component lookup. `read_components()` always returns local document components and component sets; when a resource library is selected, it appends that library's remote components as `#n` ids.
+4. `read_variables()` + `read_styles()` + `read_components()` → Read design tokens, shared styles, and reusable component inventory. Use `$variableName` for variables, `$style/...` for shared styles, and component `id` values from `read_components()` for component lookup. `read_components()` always returns local document components and component sets; when a resource library is selected, it appends that library's remote components as `#n` ids.
 
-4. **`query_nodes`** — Batch reusable component ids. Concrete components and variants are returned as `type: "frame", reusable: true`; component sets are returned as `type: "frame", isStateGroup: true`. For **component sets**, choose axes/values from `read_components().componentSets[].variantPropMap`, then query the concrete variant with `variantName` and use the returned component `guid` as `apply_design.ref`. A plain component-set query is for editing local variants and returns only first-level `childNode`.
+5. **`query_nodes`** — Batch reusable component ids. Concrete components and variants are returned as `type: "frame", reusable: true`; component sets are returned as `type: "frame", isStateGroup: true`. For **component sets**, choose axes/values from `read_components().componentSets[].variantPropMap`, then query the concrete variant with `variantName` and use the returned component `guid` as `apply_design.ref`. A plain component-set query is for editing local variants and returns only first-level `childNode`.
 
-5. `check_layout(parentId, maxDepth)` → Check existing layout
+6. `check_layout(parentId, maxDepth)` → Check existing layout
 
-6. `apply_design()` → Generate each screen as a complete unit.
-   - The DSL pre-read requirement is documented at the top of this file under "DSL Pre-Read (Blocking)"; compare operations against the rules and schema you already read.
+7. `apply_design()` → Generate each screen as a complete unit.
+   - The DSL preflight requirement is documented at the top of this file under "DSL Preflight (blocking)"; compare operations against the rules and schema you already read.
    - When `apply_design` is executed by blocks, finish and self-check the current region before starting the next region. Do not leave half-built regions for later.
    - For creative tasks, do not skip matched components; use more instances instead of primitives.
    - If reusable component masters are created or discovered during generation, keep their bindings or confirmed ids.
    - If the user requested design specifications and the requested scope may involve Components, keep enough context about created, discovered, used, or repeated components/patterns so the Components section can be generated naturally.
    - Use existing component instances in the business page whenever appropriate.
 
-7. Repeat step 6 per screen. Use `check_layout()` between screens only if confidence is low.
+8. Repeat step 7 per screen. Use `check_layout()` between screens only if confidence is low.
 
-8. After ALL requested screens/pages are complete, check whether the user explicitly requested design specifications / design system / visual specs / component specs / spec panel / showcase board.
+9. After ALL requested screens/pages are complete, check whether the user explicitly requested design specifications / design system / visual specs / component specs / spec panel / showcase board.
 
    - If NOT requested:
-     → `take_screenshot({ nodeId })` for one node, or `take_screenshot({ nodeIds: [...] })` when multiple nodes/screens must be compared together → Final visual verification (max 3 calls total; prefer one batched call)
+     → `take_screenshot({ nodeId })` for one node, or `take_screenshot({ nodeIds: [...] })` when multiple nodes/screens must be compared together → Final visual verification (max 2 calls total; prefer one batched call)
 
    - If requested:
      → Load and follow [references/design-specification.md](references/design-specification.md).
      → `check_layout()` draft and board, then one final batched `take_screenshot(...)` when useful.
 
-9. If fixes needed: `apply_design()` with `U()` or `M()` → `check_layout()` to confirm. Do not repeat `take_screenshot` just to recover an earlier screenshot, and do not reset the 3-call screenshot budget after fixes or structure checks. Stop screenshot → fix → screenshot → fix loops; use `query_nodes`/`check_layout` for further diagnosis.
+10. If fixes are needed: use `apply_design()` with `U()` or `M()`, then `check_layout()` to confirm. Do not repeat `take_screenshot` merely to recover an earlier screenshot, and do not reset the two-call screenshot budget after fixes or structure checks. Stop screenshot → fix → screenshot → fix loops; use `query_nodes` or `check_layout` for further diagnosis.
 
-10. Final response: briefly state completed work. For specs, list generated sections and source-bound write-back keys; summarize Components separately.
+11. Final response: briefly state completed work. For specs, list generated sections and source-bound write-back keys; summarize Components separately.
+
+## Existing-node edits with `eval_script`
+
+Use `eval_script` only for ordinary property edits on existing nodes. Batch every target into one script and complete all three phases in the same call:
+
+1. **Read:** Use `pixso.getNodeById(id)` for known node IDs, or an appropriate Plugin API query for a batch scope. Read only the properties to be changed and their current values.
+2. **Write:** Apply the requested changes. Return `updated`, `unchanged`, `not_found`, or `failed` for each target instead of one generic success flag.
+3. **Verify:** Read every changed property again in the same script and include the read-back values in the returned result. Treat an `error` field or malformed result as failure even when the MCP call itself reports success.
+
+Call constraints:
+
+- Execute every Plugin API call through the global `pixso` object. Use top-level `await` when needed.
+- Return a JSON-compatible value. `console.log` output is not returned as the tool result.
+- Prefer one call for all targets; do not call once per node by default.
+- A second call is allowed only when the target is ambiguous or the new value cannot be decided until after the first read. Do not use a second call merely to confirm the write; the first script already performs read-back verification.
+- Script mutations take effect immediately. If later script logic fails, earlier mutations may remain. Keep related mutations tightly grouped, return per-target status, and never assume transaction rollback.
+- After successful read-back, report the result directly. Do not call `query_nodes`, `check_layout`, or `take_screenshot` for duplicate verification.
+
+Leave the `eval_script` route and use `apply_design` for:
+
+- creating nodes, pages, modules, or structures;
+- binding variables or shared styles;
+- changing component instance `props` / `descendants` or swapping instances;
+- changing AutoLayout direction, sizing strategy, gap/padding semantics, or reparenting;
+- any operation that must be expressed through the `apply_design` DSL.
+
+## MCP Failure Handling
+
+- On `no_edit_permission` or another explicit no-edit-permission result, stop writing and report the permission limitation as returned. Do not reinterpret it as an argument error or retry it.
+- On a daily MCP quota limit, stop subsequent MCP calls and report the client response. Do not switch to equivalent tools to bypass the quota.
+- If a tool is absent or disabled by a feature flag, reroute using the currently visible tool list. Never claim to have executed an unavailable tool.
 
 ## Node ID Rules
 
@@ -286,4 +333,4 @@ G(hero, "stock", "team, collaboration, office, modern");
 
 ## Required References
 
-Non-trivial `apply_design()` DSL must first complete the "DSL Pre-Read (Blocking)" section at the top of this file.
+Every `apply_design()` DSL call must first complete the "DSL Preflight (blocking)" section at the top of this file. `eval_script` and read-only tools do not trigger that gate.

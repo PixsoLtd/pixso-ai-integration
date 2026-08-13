@@ -161,6 +161,8 @@ IMPORTANT: If the user asks to unbind a variable from a property, first read tha
 
 After each `apply_design` call, read ALL feedback sections:
 
+- **DSL compatibility corrections applied**: These corrections are already effective. Do not repeat them in the next call; use the corrected schema form in all subsequent operations.
+- **Required next step**: Resolve every DSL issue listed here before continuing with unrelated changes. Issues may include missing required `width`/`height` values or unsupported positioning fields such as `bottom`, `right`, `inset`, `insetX`, or `insetY`.
 - **Auto-bound variables**: Use the `$variableName` shown in feedback for all subsequent operations.
 - **Validation failures**: Fix immediately in the next `apply_design` call.
 - **Potential issues**: Address proactively (unresolved variables, missing icons).
