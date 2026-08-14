@@ -13,11 +13,11 @@ Use Pixso MCP tools such as `eval_script`, `apply_design`, `fetch_context`, `que
 
 ## Unified Requirements-Planning Gate (blocking)
 
-Assess requirement completeness before choosing any write tool. This gate takes precedence over every design-generation and write route:
+Assess requirement clarity and complexity before choosing any write tool. This gate takes precedence over every design-generation and write route:
 
 1. Read only the minimum canvas context needed to assess the request. Do not explore styles, read the DSL references, or write to the canvas yet.
 2. For every request to create a page, design draft, interface, app, system, platform, module, multi-page experience, or complex structure, first read and follow [references/planning-clarification.md](references/planning-clarification.md) in full. Do not decide that the reference is unnecessary before reading it.
-3. Use that reference to assess whether the input is complete. If complete, ask nothing. If incomplete, ask one batch of no more than three material questions, then stop the current execution.
+3. Use that reference to assess requirement clarity and complexity. If clarification is unnecessary, ask nothing. If it is necessary, ask one batch of one to five material questions according to the matrix in the reference, then stop the current execution.
 4. After the user answers, combine the original request, the user's actual answers, and reliable canvas facts into the complete design requirement for this run. Apply clearly identified reasonable defaults only to unanswered non-critical details; do not start a second question batch.
 5. If the user requests planning, discussion, or no canvas changes yet, remain read-only and return a design plan. Otherwise, complete the requirement and only then enter the tool routing below and execute the design.
 
@@ -74,11 +74,25 @@ Use this skill when the user's intent is to reference a web page, borrow a web s
 
 If the user asks for specs/design system/showcase board/component library, finish the requested draft first, then load and follow [references/design-specification.md](references/design-specification.md).
 
+## Generated Result Links
+
+For generation tasks that actually create a page, interface, module, or top-level design node, retain the top-level GUID of each generated result during execution. After generation succeeds, return a clickable Pixso design URL that opens the generated result whenever the required location data can be obtained reliably.
+
+- Prefer a design URL returned directly by the current tool. If none is returned, reuse reliable location data from a Pixso URL supplied by the user.
+- If the user did not provide a URL, or the URL lacks fields required to assemble the result link, retrieve the active file location only after generation and final fixes are complete and immediately before returning the result. When using `eval_script`, run a read-only script that returns `pixso.origin`, `pixso.fileKey`, and `pixso.currentPage?.id` as the origin, file key, and page ID.
+- This location lookup exists only to assemble the result link after generation. It does not participate in pre-generation clarification, does not determine whether design requirements are complete, and does not change the design-write workflow.
+- Assemble a URL only when the origin, file key, page ID, and top-level GUID generated in this run are all reliable. Never guess any segment.
+- Use `{origin}/app/design/{fileKey}?icon_type=1&page-id={encodedPageId}&item-id={encodedRootGuid}`. URL-encode `page-id` and `item-id`, and preserve the actual environment origin instead of hardcoding `pixso.cn`.
+- If the user-provided Pixso URL already contains file and page context, preserve its origin, file key, and valid query parameters, then update `page-id` and `item-id` to target the result generated in this run. Do not return the URL of an old target node.
+- If multiple pages or independent top-level design objects were generated and each has reliable location data, return a link for each. If there is only one primary result, return only its primary link.
+- A generated-result link is not required for an edit to existing nodes, a read-only inspection, or a planning-only request.
+- If reliable location fields still cannot be obtained after generation, state that the result was generated but a reliable link could not be assembled. Do not fabricate one.
+
 ## Workflow Steps
 
 1. **Confirm the target.** If the current request already supplies confirmed target node IDs, use them directly; do not call `fetch_context` merely to reacquire the selection. Call `fetch_context()` when the user refers to current or selected layers but the IDE provides no usable IDs, or when you need names, types, file state, fonts, variable/component counts, or confirmation that nodes still exist.
 
-2. **Complete the unified requirements-planning gate.** For creation requests covered at the top of this file, confirm that `planning-clarification.md` was read in full and either produced a no-question decision or completed one question batch whose answers have been merged. Otherwise stop immediately: do not enter steps 3-11 or call style-exploration tools or any canvas write tool.
+2. **Complete the unified requirements-planning gate.** For creation requests covered at the top of this file, confirm that `planning-clarification.md` was read in full and either produced a no-question decision or completed one question batch whose answers have been merged. If the gate is incomplete or the user asked to remain read-only, stop immediately: do not enter steps 3-11 or call style-exploration tools or any canvas write tool.
 
 3. **Decision point** — Does the task need creative direction?
 
@@ -102,6 +116,7 @@ If the user asks for specs/design system/showcase board/component library, finis
 
 7. `apply_design()` → Generate each screen as a complete unit.
    - The DSL preflight requirement is documented at the top of this file under "DSL Preflight (blocking)"; compare operations against the rules and schema you already read.
+   - Retain the top-level node GUID from each `apply_design` operation result for use as the final design URL's `item-id`. Do not substitute an internal child node or an old selection for the generated result root.
    - When `apply_design` is executed by blocks, finish and self-check the current region before starting the next region. Do not leave half-built regions for later.
    - For creative tasks, do not skip matched components; use more instances instead of primitives.
    - If reusable component masters are created or discovered during generation, keep their bindings or confirmed ids.
@@ -121,11 +136,11 @@ If the user asks for specs/design system/showcase board/component library, finis
 
 10. If fixes are needed: use `apply_design()` with `U()` or `M()`, then `check_layout()` to confirm. Do not repeat `take_screenshot` merely to recover an earlier screenshot, and do not reset the two-call screenshot budget after fixes or structure checks. Stop screenshot → fix → screenshot → fix loops; use `query_nodes` or `check_layout` for further diagnosis.
 
-11. Final response: briefly state completed work. For specs, list generated sections and source-bound write-back keys; summarize Components separately.
+11. Final response: briefly state completed work. For generation tasks, follow "Generated Result Links" and include any reliable design URL; never guess when reliable link data is unavailable. For specs, list generated sections and source-bound write-back keys; summarize Components separately.
 
 ## Existing-node edits with `eval_script`
 
-Use `eval_script` only for ordinary property edits on existing nodes. Batch every target into one script and complete all three phases in the same call:
+The following workflow applies when using `eval_script` for ordinary property edits on existing nodes. Batch every target into one script and complete all three phases in the same call:
 
 1. **Read:** Use `pixso.getNodeById(id)` for known node IDs, or an appropriate Plugin API query for a batch scope. Read only the properties to be changed and their current values.
 2. **Write:** Apply the requested changes. Return `updated`, `unchanged`, `not_found`, or `failed` for each target instead of one generic success flag.
