@@ -1,6 +1,6 @@
 ---
 name: pixso-component-config
-description: "Generate or update Pixso Design-to-Code component parser JSON (`componentParsers` / component config) from the current Pixso desktop file, `get_all_components` output, a local component library, or an open source component library. Use when the user asks to create, extract, draft, validate, or update component parser config JSON. Always confirm the target code resource first, fetch current Pixso component facts through Pixso MCP, inspect representative node DSL before complex mappings, and never generate mappings from cached data, stale output, or guesses."
+description: "Generate or update Pixso Design-to-Code component parser JSON (`componentParsers` / component config) from the current Pixso desktop file, `get_all_components` output, a local component library, or an open source component library. Also used as the generate-config step inside the code-generation flow. Use when the user asks to create, extract, draft, validate, or update component parser config JSON. Always confirm the target code resource first, fetch current Pixso component facts through Pixso MCP, inspect representative node DSL before complex mappings, and never generate mappings from cached data, stale output, or guesses."
 disable-model-invocation: false
 references:
   - ./references/component-parser-json.md
@@ -83,6 +83,10 @@ Read the bundled references as needed:
 6. **Generate JSON.** Output the component parser object directly. Do not wrap it in `codeOptions` unless the user explicitly asks.
 7. **Report manual completion items.** Put private, helper, legacy, unknown, and unverified families into a "Manual Completion List".
 8. **Validate output.** Confirm the JSON parses with `JSON.parse` and state whether `codeOptions` is absent.
+
+## Code-generation handoff
+
+When entered from the code-generation flow, still generate JSON with this skill; skip the first-action gate if the user already named a target library. If the user gave a path, write there; if the code-generation flow needs a file on disk, write `.pixso/component-parsers.json` (create the directory if needed). If `.pixso/config.json` already sets `componentParsers`, write to that path. If code still needs to be generated, hand the JSON to `pixso-design-to-code` and call `design_to_code(..., componentParsers)`.
 
 ## Component Family Normalization
 
@@ -202,7 +206,7 @@ Return, in order:
 2. A short "Manual Completion List".
 3. A verification note stating whether `JSON.parse` passed and whether `codeOptions` is absent.
 
-Do not write a config file unless the user explicitly provides a file path.
+Do not write a config file unless the user explicitly provides a file path, or the code-generation flow needs it on disk (write `.pixso/component-parsers.json`, or the path already set in `config.json`).
 
 ## Completion Checklist
 
