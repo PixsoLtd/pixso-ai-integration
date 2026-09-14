@@ -6,6 +6,7 @@ references:
   - ./references/cleanup.md
   - ./references/html-framework-bridge.md
   - ./references/resource-handling.md
+  - ./references/remote-resource-handling.md
 ---
 
 # Pixso Design to Code
@@ -16,7 +17,7 @@ Use this skill when converting Pixso designs, pages, components, selected nodes,
 
 - Use `design_to_code` for React, Vue, HTML, Flutter, and ArkUI.
 - If the target framework is not supported above, generate HTML with `design_to_code`, then convert it to the target framework by following `references/html-framework-bridge.md`; the converted target-framework output must still continue through cleanup.
-- After generation, follow `references/resource-handling.md` to save files, download image / font assets, and replace temporary URLs. Prefer its recommended cross-platform Node script, `references/resource-fetch.mjs`, for fetching code, downloading assets, and replacing URLs; fall back to its manual strategy only if the script fails.
+- After generation, use `references/resource-handling.md` to select the resource workflow from the actual response shape: keep the existing `resource-fetch.mjs` download workflow for Desktop URL responses; for Remote inline code + `resourceManifest` responses, follow `references/remote-resource-handling.md` to save code, process images, export layers on demand, and record font requirements without using the Desktop download script.
 - Use `get_screenshot` after generation to understand visual context for safe cleanup.
 - Follow `references/cleanup.md` for class semanticization, DOM / CSS paired replacement, unused `id` cleanup, and cleanup audit.
 - Use `refine_generated_code` only when the user explicitly asks for responsive layout, CSS variables, Tailwind, DRY extraction, or project design-system alignment.
@@ -46,7 +47,7 @@ Before calling `design_to_code`:
 
 1. **Confirm target and framework.** Determine GUIDs from URLs / selection and decide whether the target is `react`, `vue`, `html`, `flutter`, or `arkui`.
 2. **Call `design_to_code`.** Finish the decision above first. For supported frameworks, set the matching `clientFrameworks`; for unsupported frameworks, set `html` first and convert by following the HTML bridge rules. Use `get_variants` first only when the user asks for states, interactions, or variants. Show eligibility-gate failures as-is per the previous section. For other failures or unusable output, record the reason, use `pixso-read-dsl` to retrieve node structure and referenced data, call `get_screenshot(guid)` for visual context, and generate code from both sources. Continue fallback output through the same resource, cleanup, and verification workflow.
-3. **Build a page manifest.** For every generated page / code entry, track `guid`, output file, and status.
+3. **Identify the response shape and build a page manifest.** Select the Desktop or Remote branch using the resource-handling reference, then track `guid`, output file, and status for every generated page / code entry. Metadata-only fonts or deferred layers in a Remote response do not indicate code-generation failure and must not trigger a DSL fallback.
 4. **Process every output file.** Each file must complete: save -> resource handling -> `get_screenshot(guid)` -> Phase A cleanup -> Phase B cleanup -> verification.
 5. **Fix necessary integration issues.** Fix asset paths, invalid code, or project-entry issues without rewriting or redesigning.
 6. **Refine only on request.** Do not apply optional refinement when the user did not ask for it.
@@ -98,7 +99,7 @@ Before final response, confirm:
 - `design_to_code` was called with array `guids`; eligibility-gate failures were shown as-is; for other failures or unusable output, the reason was recorded and `pixso-read-dsl` node DSL, referenced data, and screenshot context were used for fallback generation and verification;
 - if the target framework is unsupported by `design_to_code`, HTML bridge conversion was completed 1:1 by following `references/html-framework-bridge.md`, and the converted target-framework output continued through cleanup;
 - all generated files were saved or returned as requested;
-- assets were localized, or missing assets were reported;
+- resources were handled according to the response shape: available assets were localized and failures reported; for metadata-only Remote fonts, requirements were recorded and undelivered font files disclosed, without requiring downloads or claiming localization;
 - each output file got screenshot context or a stated screenshot failure;
 - each output file completed Phase A and Phase B cleanup following `references/cleanup.md`;
 - cleanup audit reports found / removed or replaced / retained counts for temporary URLs, Pixso node-style `id` values, and Pixso node-style classes;
