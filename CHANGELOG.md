@@ -4,6 +4,14 @@
 
 Each plugin release lists the corresponding Pixso version.
 
+## v1.0.15
+
+Pixso: 3.0.7
+
+### Improvements
+- Remote design-to-code now handles inline code and images, fetches referenced SVG/PNG layers on demand, and records font requirements without requiring font downloads.
+- Resource handling selects the appropriate workflow from the returned data while preserving the existing Desktop download workflow.
+
 ## v1.0.14
 
 Pixso: 3.0.6
