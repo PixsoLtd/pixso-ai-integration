@@ -5,5 +5,5 @@
     "author":  {
                    "name":  "Pixso"
                },
-    "commands":  "./commands/*.md"
+    "commands":  "./commands/pixso-d2c-plus-config.md"
 }
