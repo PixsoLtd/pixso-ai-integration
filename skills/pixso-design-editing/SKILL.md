@@ -9,7 +9,20 @@ metadata:
 
 ## Tool Routing
 
-Use Pixso MCP tools such as `eval_script`, `apply_design`, `fetch_context`, `query_nodes`, `check_layout`, and `take_screenshot` to inspect and edit the design. Do not delegate to another high-level design workflow.
+Use Pixso MCP tools such as `apply_design`, `fetch_context`, `query_nodes`, `check_layout`, `read_variables`, `read_styles`, `read_components`, `get_screenshot`, and `eval_script` to inspect and edit the design. Do not delegate to another high-level design workflow.
+
+Use [pixso-prototype-interactions](../pixso-prototype-interactions/SKILL.md) to read, intelligently add, update, or delete prototype interactions. Route interaction-only requests directly to that skill, before the design-planning or ordinary-property workflows below. For combined requests, finish the design first, then follow that skill to read interaction context and apply changes. Do not modify interactions through ordinary property editing or design DSL.
+
+## Session Handshake (blocking, before the first call)
+
+Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` once. Check once per session; do not repeat it before every tool call.
+
+1. This skill requires `requires: { "pixso": ">=3.0.10", "mcpSchema": 2 }`. Read `editorVersion` (Pixso version) and `schemaVersion` (tool-contract version, may be absent) from the response.
+2. If `editorVersion` is `v0.0.0`, empty, or unparsable (a development placeholder), skip the version gate, state that the current Pixso version cannot be confirmed, and continue the task.
+3. If `editorVersion` is known and lower than `3.0.10`, tell the user clearly: "Current Pixso editorVersion is X; this skill requires Pixso >= 3.0.10. Upgrade Pixso or use a matching skill version." Do not perform write operations before the user confirms.
+4. If the response contains `schemaVersion` and it is not `2`, tell the user that the skill or the client must be updated, and stop write operations.
+5. If the response has no `schemaVersion`, report "the current client does not declare a tool-contract version", record a warning, and continue. Never block read-only flows for this reason.
+6. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info()` first and then retry (there is no dedicated error code). Call `get_mcp_server_info()` in the same session, then retry the original call. Do not open a new session to bypass it.
 
 ## Unified Requirements-Planning Gate (blocking)
 
@@ -23,13 +36,23 @@ Assess requirement clarity and complexity before choosing any write tool. This g
 
 Explicit property edits to existing nodes, purely read-only inspection, and simple compositional edits whose target, placement, and content are all clear may skip this gate. A request that requires the agent to decide page scope, major modules, core flow, or navigation structure must not skip it.
 
-After completing the unified requirements-planning gate, route the task as follows:
+After completing the unified requirements-planning gate, use the following write priority and routing.
 
-- **Read-only inspection:** Use `fetch_context`, `query_nodes`, resource-reading tools, or screenshot tools, and read only the minimum scope required.
-- **Ordinary property edits on existing nodes:** When `eval_script` is available, prefer one `eval_script` call that reads, writes, and reads back the result. Ordinary properties include text, name, visibility, color, opacity, font size, dimensions, corner radius, and other properties that do not change node structure or resource bindings.
+## Write Priority (blocking)
+
+Choose write tools in this order; do not fall through to a later layer when an earlier one can express the change:
+
+1. **Single-purpose tools:** variable and shared-style changes prefer `write_variables`, `write_styles`, `replace_props`, and other dedicated tools.
+2. **`apply_design` structured operations:** creating nodes/pages/modules, component instances, variable or shared-style binding, component instance `props` / `descendants` overrides, AutoLayout direction/sizing/spacing semantics, and reparenting use `apply_design`.
+3. **`eval_script`:** use it only when the tools above cannot express the change, for example Plugin API-only reads, batch updates of ordinary node properties, shared-style unbinding, or grid-style `gridStyleId` binding. Never write the same property through more than one tool.
+
+Routing:
+
+- **Read-only inspection:** Use `fetch_context`, `query_nodes`, resource-reading tools, or `get_screenshot`, and read only the minimum scope required.
+- **Ordinary property edits on existing nodes:** Prefer single-purpose tools such as `replace_props`; when they cannot express the change, use `apply_design` `U()`; only when neither can express it, enter "`eval_script` fallback edits" below.
 - **Creation or structural edits:** Use `apply_design`. This includes creating nodes, pages, or modules; binding variables or shared styles; overriding component instance `props` / `descendants` or swapping instances; changing AutoLayout direction, sizing, or spacing semantics; and reparenting.
-- **Mixed requests:** Use `apply_design` for creation and structural work. Follow with `eval_script` only for non-overlapping ordinary property edits. Never write the same property through both tools in the same run.
-- If `eval_script` is unavailable, route edits to existing nodes through `apply_design` as well.
+- **Mixed requests:** Use `apply_design` for creation and structural work. Follow with single-purpose tools or `eval_script` only for non-overlapping ordinary property edits. Never write the same property through multiple tools in the same run.
+- If `eval_script` is unavailable, route ordinary property edits through single-purpose tools and `apply_design` only; never claim to have executed an unavailable tool.
 
 ## DSL Preflight (blocking)
 
@@ -100,8 +123,8 @@ For generation tasks that actually create a page, interface, module, or top-leve
      → Do not call `list_style_tags()`, `get_style_guide(...)`, or `load_guidelines(...)` before reconstruction.
      → Reconstruct from the source directly; no generic draft first. Use resources only when close; source fidelity wins.
    - **E) Existing-node property edits** ("make it blue"/"replace this copy"/"increase the font size"/"hide this layer"/"rename this"):
-     → If the edit does not create nodes, bind resources, override instances, or change structure, skip steps 4-10, follow "Existing-node edits with `eval_script`" below, then go directly to step 11.
-     → If any part meets an `apply_design` fallback condition, return only that part to the normal workflow. Never write the same property with both tools.
+     → If the edit does not create nodes, bind resources, override instances, or change structure, choose a single-purpose tool or `apply_design` `U()` per "Write Priority"; only when neither can express it, follow "`eval_script` fallback edits" below, then go directly to step 11.
+     → If any part meets an `apply_design` fallback condition, return only that part to the normal workflow. Never write the same property with multiple tools.
    - **A) Creative tasks** (screens, dashboards, apps, landing pages):
      → `list_style_tags()` → `get_style_guide([...])` for inspiration
      → `load_guidelines(...)` as appropriate
@@ -128,19 +151,19 @@ For generation tasks that actually create a page, interface, module, or top-leve
 9. After ALL requested screens/pages are complete, check whether the user explicitly requested design specifications / design system / visual specs / component specs / spec panel / showcase board.
 
    - If NOT requested:
-     → `take_screenshot({ nodeId })` for one node, or `take_screenshot({ nodeIds: [...] })` when multiple nodes/screens must be compared together → Final visual verification (max 2 calls total; prefer one batched call)
+     → `get_screenshot({ guid })` → Final visual verification. `get_screenshot` takes a single `guid` (there is no `nodeIds` array) and an optional `maxDimension` from 256 to 2048, default 1024. When multiple nodes/screens must be compared, call it once per representative node. The whole task allows at most 2 `get_screenshot` calls (one node each); prefer the default view or final board and never call it once per node.
 
    - If requested:
      → Load and follow [references/design-specification.md](references/design-specification.md).
-     → `check_layout()` draft and board, then one final batched `take_screenshot(...)` when useful.
+     → `check_layout()` draft and board, then one final `get_screenshot({ guid })` when useful.
 
-10. If fixes are needed: use `apply_design()` with `U()` or `M()`, then `check_layout()` to confirm. Do not repeat `take_screenshot` merely to recover an earlier screenshot, and do not reset the two-call screenshot budget after fixes or structure checks. Stop screenshot → fix → screenshot → fix loops; use `query_nodes` or `check_layout` for further diagnosis.
+10. If fixes are needed: use `apply_design()` with `U()` or `M()`, then `check_layout()` to confirm. Do not repeat `get_screenshot` merely to recover an earlier screenshot, and do not reset the two-call `get_screenshot` budget (each call covers one node) after fixes or structure checks. Stop screenshot → fix → screenshot → fix loops; use `query_nodes` or `check_layout` for further diagnosis.
 
 11. Final response: briefly state completed work. For generation tasks, follow "Generated Result Links" and include any reliable design URL; never guess when reliable link data is unavailable. For specs, list generated sections and source-bound write-back keys; summarize Components separately.
 
-## Existing-node edits with `eval_script`
+## `eval_script` fallback edits (only when no more specific tool applies)
 
-The following workflow applies when using `eval_script` for ordinary property edits on existing nodes. Batch every target into one script and complete all three phases in the same call:
+Use the following workflow only when single-purpose tools and `apply_design` cannot express the change. Batch every target into one script and complete all three phases in the same call:
 
 1. **Read:** Use `pixso.getNodeById(id)` for known node IDs, or an appropriate Plugin API query for a batch scope. Read only the properties to be changed and their current values.
 2. **Write:** Apply the requested changes. Return `updated`, `unchanged`, `not_found`, or `failed` for each target instead of one generic success flag.
@@ -153,7 +176,7 @@ Call constraints:
 - Prefer one call for all targets; do not call once per node by default.
 - A second call is allowed only when the target is ambiguous or the new value cannot be decided until after the first read. Do not use a second call merely to confirm the write; the first script already performs read-back verification.
 - Script mutations take effect immediately. If later script logic fails, earlier mutations may remain. Keep related mutations tightly grouped, return per-target status, and never assume transaction rollback.
-- After successful read-back, report the result directly. Do not call `query_nodes`, `check_layout`, or `take_screenshot` for duplicate verification.
+- After successful read-back, report the result directly. Do not call `query_nodes`, `check_layout`, or `get_screenshot` for duplicate verification.
 
 Leave the `eval_script` route and use `apply_design` for:
 

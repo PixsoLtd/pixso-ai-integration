@@ -1,6 +1,10 @@
 {
   "name": "Pixso",
-  "version": "1.0.15",
+  "version": "1.0.17",
+  "requires": {
+    "pixso": ">=3.0.10",
+    "mcpSchema": 2
+  },
   "description": "Integrate Pixso into your workflow: generate code from designs, import code into editable designs, edit Pixso files, manage resources, and verify visual fidelity.",
   "mcpServers": {
     "pixso": {

@@ -4,6 +4,25 @@
 
 Each plugin release lists the corresponding Pixso version.
 
+## v1.0.17
+
+Pixso: 3.0.10 (2026-11-10)
+
+### Improvements
+- Skills align with the consolidated Pixso MCP toolset: resource reads use `read_variables` / `read_styles` / `read_components`, screenshots use the single-node `get_screenshot` with a rewritten capture budget, and each skill starts with a `get_mcp_server_info` handshake that tolerates a missing `schemaVersion` instead of blocking reads.
+- Component-config fallback tooling reads the new `read_components` inventory shape and reports component sets with their variant axes instead of the retired component fields.
+- Design-editing writes prefer single-purpose tools and `apply_design`; `eval_script` is now a fallback only, with documented grid-style binding.
+
+### Chores
+- Declare `requires` (`pixso >= 3.0.10`, `mcpSchema 2`) in every plugin manifest and add `COMPATIBILITY.md` to the root and both distribution packages.
+
+## v1.0.16
+
+Pixso: 3.0.9
+
+### New Features
+- Add a prototype interaction skill for local and remote MCP clients, covering intelligent additions, updates, deletion, destination confirmation, and ordered batching. Remote reads follow the source page, and preset easing uses tool-generated curves.
+
 ## v1.0.15
 
 Pixso: 3.0.7

@@ -4,6 +4,25 @@
 
 记录插件版本及其对应的 Pixso 版本。
 
+## v1.0.17
+
+Pixso: 3.0.10（2026-11-10）
+
+### 体验优化
+- 技能与收敛后的 Pixso MCP 工具集对齐：资源读取改用 `read_variables` / `read_styles` / `read_components`，截图改用单节点 `get_screenshot` 并重写截图预算，每个技能开头新增 `get_mcp_server_info` 会话握手；缺失 `schemaVersion` 时只告警、不阻断读取。
+- 组件配置的 fallback 脚本按新的 `read_components` 返回结构读取组件清单，输出组件集及其变体轴，不再依赖已下架的组件字段。
+- 设计编辑写入优先使用单点专用工具与 `apply_design`，`eval_script` 降为兜底，并补充网格样式绑定写法。
+
+### 其他变更
+- 在各插件清单中声明 `requires`（`pixso >= 3.0.10`、`mcpSchema 2`），并在根目录与两个分发包新增 `COMPATIBILITY.md`。
+
+## v1.0.16
+
+Pixso: 3.0.9
+
+### 新增功能
+- 新增本地、远程 MCP 智能交互技能，支持智能添加、修改、删除、目标确认和有序批处理；远程读取按来源页面对齐，预设缓动由工具生成曲线。
+
 ## v1.0.15
 
 Pixso: 3.0.7

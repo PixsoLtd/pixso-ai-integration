@@ -1,6 +1,6 @@
 ---
 name: pixso-component-config
-description: "Generate or update Pixso Design-to-Code component parser JSON (`componentParsers` / component config) from the current Pixso desktop file, `get_all_components` output, a local component library, or an open source component library. Also used as the generate-config step inside the code-generation flow. Use when the user asks to create, extract, draft, validate, or update component parser config JSON. Always confirm the target code resource first, fetch current Pixso component facts through Pixso MCP, inspect representative node DSL before complex mappings, and never generate mappings from cached data, stale output, or guesses."
+description: "Generate or update Pixso Design-to-Code component parser JSON (`componentParsers` / component config) from the current Pixso desktop file, `read_components` output, a local component library, or an open source component library. Also used as the generate-config step inside the code-generation flow. Use when the user asks to create, extract, draft, validate, or update component parser config JSON. Always confirm the target code resource first, fetch current Pixso component facts through Pixso MCP, inspect representative node DSL before complex mappings, and never generate mappings from cached data, stale output, or guesses."
 disable-model-invocation: false
 references:
   - ./references/component-parser-json.md
@@ -11,6 +11,17 @@ references:
 # Pixso Component Config
 
 Use this skill to generate Pixso Design-to-Code component parser config JSON. The goal is to map stable Pixso component families to target code components, imports, props, text, icons, child traversal, object data, and table data rules.
+
+## Session Handshake (blocking, before the first call)
+
+Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` once. Check once per session; do not repeat it before every tool call.
+
+1. This skill requires `requires: { "pixso": ">=3.0.10", "mcpSchema": 2 }`. Read `editorVersion` (Pixso version) and `schemaVersion` (tool-contract version, may be absent) from the response.
+2. If `editorVersion` is `v0.0.0`, empty, or unparsable (a development placeholder), skip the version gate, state that the current Pixso version cannot be confirmed, and continue the task.
+3. If `editorVersion` is known and lower than `3.0.10`, tell the user clearly: "Current Pixso editorVersion is X; this skill requires Pixso >= 3.0.10. Upgrade Pixso or use a matching skill version." Do not perform write operations before the user confirms.
+4. If the response contains `schemaVersion` and it is not `2`, tell the user that the skill or the client must be updated, and stop write operations.
+5. If the response has no `schemaVersion`, report "the current client does not declare a tool-contract version", record a warning, and continue. Never block read-only flows for this reason.
+6. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info()` first and then retry (there is no dedicated error code). Call `get_mcp_server_info()` in the same session, then retry the original call. Do not open a new session to bypass it.
 
 ## First-Action Gate
 
@@ -30,7 +41,7 @@ Prefer injected Pixso MCP tools when available:
 
 ```text
 read_component_config_data({})
-get_all_components({})
+read_components({})
 get_node_dsl({ "guid": "<node_id>" })
 ```
 
@@ -48,7 +59,7 @@ node --experimental-strip-types .\skills\pixso-component-config\scripts\fetch-pi
 
 Default MCP endpoint: `http://127.0.0.1:3667/mcp`. If Pixso uses another port, pass `--mcp-url`.
 
-If Pixso MCP cannot connect, or a required MCP call for the current workflow (`read_component_config_data`, or `get_all_components` / `get_node_dsl` in the fallback path) fails, stop. Do not continue from cached data, stale output, inferred component names, or manual guesses. Ask the user to open the current Pixso desktop file, enable MCP, confirm endpoint/port, and retry.
+If Pixso MCP cannot connect, or a required MCP call for the current workflow (`read_component_config_data`, or `read_components` / `get_node_dsl` in the fallback path) fails, stop. Do not continue from cached data, stale output, inferred component names, or manual guesses. Ask the user to open the current Pixso desktop file, enable MCP, confirm endpoint/port, and retry.
 
 ## Component Config Data Interface
 
@@ -63,7 +74,7 @@ Usage rules:
 - Use `subLayers` as a child-layer candidate summary. First-level `subLayers` define the valid scope for `traverse.filter`; deeper `children` can help identify `text.nodeName`, icon candidates, `object`, and `tableData` structure.
 - `subLayers.type` is the raw DSL `node.type`; do not infer slots or icons from `type` alone. Slot / icon rules must be confirmed from layer names, the target code component API, and representative node DSL when needed.
 - For large component sets, use this interface result first for candidate filtering and summary judgment; do not call `get_node_dsl` for every variant. Only sample representative node DSL when the interface data is insufficient to confirm complex fields.
-- If `read_component_config_data` is unavailable in the current environment, or the interface response lacks required fields, fall back to the `get_all_components` + `get_node_dsl` / fallback script workflow.
+- If `read_component_config_data` is unavailable in the current environment, or the interface response lacks required fields, fall back to the `read_components()` + `get_node_dsl` / fallback script workflow.
 
 ## Required References
 
@@ -77,7 +88,7 @@ Read the bundled references as needed:
 
 1. **Resolve the target code resource.** Choose local component library mode or open source component library mode.
 2. **Gather code facts.** Read the user's plan, docs, `package.json`, exports, component directories, props definitions, and style entry. Do not guess imports when a repo is available.
-3. **Fetch component config data.** Prefer `read_component_config_data({})` to get component families, design-side props, attr, and child-layer candidates; only use `get_all_components` or the fallback script to get raw components and a component-family summary when that interface is unavailable.
+3. **Fetch component config data.** Prefer `read_component_config_data({})` to get component families, design-side props, attr, and child-layer candidates; only use `read_components()` or the fallback script to get raw components and a component-family summary when that interface is unavailable.
 4. **Sample node DSL as needed.** For `text`, `icon`, `attr`, `traverse`, `object`, or `tableData` fields that the interface data still cannot confirm, inspect representative `nodeIds` with `get_node_dsl`; do not make DSL sampling the default full workflow.
 5. **Normalize component families.** Use stable family names as config keys, not variant sample names.
 6. **Generate JSON.** Output the component parser object directly. Do not wrap it in `codeOptions` unless the user explicitly asks.
@@ -90,14 +101,12 @@ When entered from the code-generation flow, still generate JSON with this skill;
 
 ## Component Family Normalization
 
-- When using the fallback script with `--summary-only`, use `families[].name` as the processed component config key.
+- When using the fallback script with `--summary-only`, use `families[].name` as the processed component config key; `families[].kind` distinguishes `component-set` from `component`, and `families[].variantPropMap` lists variant axes with their values.
 - When using `read_component_config_data`, use the returned item's `key` as the component config key candidate.
-- Use `families[].rawNames` and `families[].keySources` only for review and manual correction; do not use raw variant names or `sampleNames` as keys.
-- Prefer non-empty `aliasName`.
-- Otherwise use `containing_frame.containingStateGroup.name`.
-- Fall back to `name` only for standalone components.
+- When using `read_components()`, use `componentSets[].name` or a standalone `components[].name` as the component config key candidate; use `id` only for follow-up `query_nodes`, never as the config key.
+- `read_components()` returns normalized component-set and standalone-component entries without `rawNames` / `keySources` / page information; do not use raw variant names or variant samples as keys.
 - Treat variant `name` values such as `Size=small, State=disabled` as variant samples, not component family names.
-- The fallback script applies generic component-name normalization: strip angle brackets, remove invalid component-name characters, remove leading digits, and fall back to `Component_<session>_<local>` from `node_id` when needed.
+- The fallback script applies generic component-name normalization: strip angle brackets, remove invalid component-name characters, and remove leading digits.
 
 ## Target Resource Modes
 
@@ -182,7 +191,7 @@ When generating:
 ## Node DSL Inspection
 
 - After calling `read_component_config_data`, first use returned `subLayers` to judge direct child-layer names, text layers, and nested structure; call `get_node_dsl` only when required details are missing or complex structures need review.
-- Choose representative node IDs from `families[].nodeIds` in the summary output. Start with one representative node per component family; for variant-sensitive components, inspect at least the default variant and one non-default variant.
+- Choose representative node IDs from `families[].id` in the summary output (component-set or component id); for a remote id, resolve it to a real component `guid` with `query_nodes` before calling `get_node_dsl` by `guid`. Start with one representative node per component family; for variant-sensitive components, inspect at least the default variant and one non-default variant.
 - Pass the value exactly as `guid` even though it comes from `node_id`:
 
 ```text

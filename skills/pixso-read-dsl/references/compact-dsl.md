@@ -4,7 +4,9 @@
 
 This document describes the compact DSL returned by `get_node_dsl({ guid, simplify: true })`, with these core fields:
 
-`simplify` defaults to `true`. When the user explicitly requests the complete tree-shaped DSL for a node in one response, use `get_node_dsl({ guid, simplify: false })`. Complete tree-shaped DSL is not raw Kiwi or decoded JSON; do not apply this document's `roots/refsIndex` shape assumptions to a `simplify: false` response.
+`simplify` defaults to `true`, and `isDetachInstance` defaults to `false`. When the user explicitly requests the complete tree-shaped DSL for a node in one response, use `get_node_dsl({ guid, simplify: false, isDetachInstance: false })`. Complete tree-shaped DSL is not raw Kiwi or decoded JSON; do not apply this document's `roots/refsIndex` shape assumptions to a `simplify: false` response.
+
+When the user explicitly asks to detach instances, expand instance children, or inspect their contents as ordinary nodes, use `get_node_dsl({ guid, isDetachInstance: true })`. This is not compact DSL: detachment takes precedence over `simplify`, expanded instance children appear in `pixTreeNodes`, `pixComponentTreeDslNodes` is expected to be empty, and instance nodes retain `componentName` when available. Detachment does not return every node property. Do not apply this document's `roots/refsIndex` shape assumptions to detached output.
 
 | Field | Purpose |
 |---|---|
@@ -89,8 +91,8 @@ variable:<variableId>$<modeId>
 Rules:
 
 1. Prefer `refsIndex.variables[].id`; pass only variable IDs in `variableIds`.
-2. Batch calls with `get_variables({ variableIds })`.
-3. With `$modeId`, select the matching entry in `modeValues`.
+2. Batch calls with `read_variables({ variableIds })`.
+3. With `$modeId`, read the matching mode entry from the returned variable's `values`.
 4. Without a mode ID, use the first returned mode as the desktop-client default convention and state that convention.
 5. If a variable value aliases another variable, add that alias ID to the pending set until no new alias appears.
 
@@ -107,8 +109,8 @@ style:<styleId>
 Rules:
 
 1. Prefer `refsIndex.styles[].id`; pass only style IDs in `styleIds`.
-2. When origin is uncertain, query the same IDs with both `get_local_styles` and `get_remote_styles`.
-3. Inspect real IDs and `isLocal`, then merge by referenced ID rather than concatenating results.
+2. Always call `read_styles({ styleIds })` once; it returns local and currently selected-library results together, so do not split the query by origin.
+3. Deduplicate with the returned `references` mapping (requested ID → `$style/...` key) and the `$style/...` keys rather than concatenating results. The current response has no `isLocal` field, so do not infer origin from it.
 4. Text styles bind multiple properties: use style-defined properties from the style and preserve node text properties the style does not define.
 
 ## Component references
@@ -116,7 +118,7 @@ Rules:
 - `componentRef`: primary key for retrieving concrete component/variant structure.
 - `componentSetRef`: containing component set for variant axes and candidate variants.
 - `refsIndex.componentSets[].variants`: lightweight variant ID/name/property summary.
-- `get_variants({ guid: componentSetId })`: complete lightweight variant inventory.
+- `read_components().componentSets[].variantPropMap`: when a complete variant list or variant axes are needed, read the axes and values, then resolve a concrete variant with `query_nodes({ nodeIds: [{ nodeId, variantName }], searchDepth: 1 })` and use the returned real component `guid`.
 - `get_node_dsl({ guid: componentSetId })`: component-set and variant node structure; potentially large.
 
 When a component, variant, or component set is the requested root, `roots` must describe that real node. Lightweight relations belong in reference fields and `refsIndex`; they must not replace the requested root.

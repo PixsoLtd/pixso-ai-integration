@@ -8,9 +8,9 @@
 - No major region may be left as an empty frame, placeholder-only container, partial active-state sample, or "will fill later" shell.
 - Standard repeated regions MUST be generated from a reusable template structure and kept consistent across screens. Prefer copying an existing completed region, component instances, or exact structural repetition over recreating it from memory.
 - Standard regions must include all expected children for their role and product context, not just the active/current item or a styled shell.
-- Use `check_layout` for intermediate checks (~2K chars). Use `take_screenshot` only after ALL screens are complete. When multiple nodes/screens must be compared, call `take_screenshot` once with `nodeIds` so all screenshots are returned together; do not make separate screenshot calls for items that must be compared. A single screenshot call can include up to 3 nodes; max 2 screenshot calls total.
+- Use `check_layout` for intermediate checks (~2K chars). Use `get_screenshot` only after ALL screens are complete. `get_screenshot` takes a single `guid` and an optional `maxDimension` (256-2048, default 1024); it has no `nodeIds` array. When multiple nodes/screens must be compared, call it once per representative node and compare the returned images. The whole task allows at most 2 `get_screenshot` calls (one node each); never call it once per node.
 - For restore intent, do not load style tags/guides/guidelines or create generic drafts before reconstruction. First `apply_design` must reconstruct the source; use resources only when close, and patch differences after comparison.
-- Treat `take_screenshot` as terminal visual verification. After fixes, verify with `check_layout`, not another screenshot. A second screenshot call is allowed only if the first screenshot call failed, returned no usable image, or must batch-capture comparison nodes that were not available in the previous screenshot result. The 2-call screenshot budget is global for the whole task and does not reset after `apply_design`, `query_nodes`, or `check_layout`; do not enter a screenshot → fix → screenshot → fix loop.
+- Treat `get_screenshot` as terminal visual verification. After fixes, verify with `check_layout`, not another screenshot. A second screenshot call is allowed only if the first call failed, returned no usable image, or must capture a representative comparison node that was not available in the previous result. The 2-call `get_screenshot` budget is global for the whole task and does not reset after `apply_design`, `query_nodes`, or `check_layout`; do not enter a screenshot → fix → screenshot → fix loop.
 - Fix all layout issues — never leave problems for the user. No overlap, no mispositioned or clipped elements.
 - Follow `gap` and `padding` layout properties exactly on each component (button, table, card, etc.).
 - After generating, validate against the schema and fix as needed.
@@ -127,6 +127,24 @@ There is NO "image" node type. Images are fills on frame/rectangle nodes — ins
 - In `write_styles()`, provide writable style fields directly on the style object. Use `fillPaints` for color styles, `effects` for effect styles, and the same typography fields as text nodes (`fontFamily`, `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`) for text styles. Set a style entry to `null` to delete it. Set `name` to rename an existing `$style/...` key or to choose the created style name.
 - If `type` is omitted for a new style, it can only be inferred from a `Color/...`, `Text/...`, or `Effect/...` style path.
 - A style definition may reference variables such as `$Color/Brand/Primary`; `$style/...` is a reserved style resource namespace and must not be treated as a variable.
+- Unbinding a color fill style with an empty string restores the original color and has been verified on device; text/effect style unbinding has not been verified per type, so do not promise it. When unbinding is needed, write back the current effective literal value first and report what was done.
+
+## Grid styles
+
+`read_styles({ types: ["grid"] })` returns `gridStyles` keyed by style key, each with `{ styleKey, guid, name, layoutGrids, editable }`. Grid styles cannot be expressed in `apply_design` style slots; bind or unbind them through `eval_script`:
+
+```js
+// Bind a grid style to a frame. Use gridStyles[].guid from read_styles, not the style key.
+const node = await pixso.getNodeByIdAsync("12:3");
+node.gridStyleId = "3:4";
+return { nodeId: node.id, gridStyleId: node.gridStyleId };
+
+// Unbind by assigning an empty string; read back to verify.
+node.gridStyleId = "";
+```
+
+- Use the `guid` returned by `read_styles`; never pass the `$style/...` key to `gridStyleId`.
+- `layoutGrids` describes the grid read-only; editing individual grid fields is not exposed by this skill.
 
 ## Variable Binding
 
