@@ -23,7 +23,7 @@ The HTML bridge only creates the first target-framework draft; it is not the del
 - Do not add states, animations, data logic, component abstractions, or a design system.
 - Do not reorder structure, merge nodes, or split nodes just to match target-framework habits.
 - Do not introduce unrequested dependencies, UI libraries, or CSS frameworks.
-- Do not treat HTML bridge conversion as `refine_generated_code` or cleanup refactoring.
+- Do not treat HTML bridge conversion as optional refinement (the static tag guides in `references/refine-tags.md`) or cleanup refactoring.
 - Do not deliver immediately after conversion while skipping `references/cleanup.md`.
 
 ## Completion check

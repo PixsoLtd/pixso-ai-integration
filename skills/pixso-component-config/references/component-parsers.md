@@ -896,7 +896,7 @@ Typical shape:
 }
 ```
 
-Use `get_node_dsl` before writing `tableData`; `read_components` metadata does not include enough child-layer structure to verify rows and cells.
+Use `get_node_dsl` before writing `tableData`; the `read_component_config_data` `subLayers` summary (or the fallback `eval_script` component inventory) does not include enough child-layer structure to verify rows and cells.
 
 ## Shared Icon Config
 

@@ -14,7 +14,10 @@ When the user explicitly asks to detach instances, expand instance children, or 
 | `roots` | The real requested design-node tree and the starting point for structural analysis |
 | `refsIndex` | Lightweight indexes for variables, styles, component sets, vectors, images, and other referenced definitions |
 
-`refsIndex` provides IDs, names, and summaries for later queries, not complete definitions. Complete semantics come from `roots` plus the resolved reference closure.
+`refsIndex` provides IDs, names, and summaries for later queries, not complete definitions
+and not a complete resource inventory. Complete semantics come from `roots` plus the
+resolved reference closure; resources inside unexpanded instances or folded vectors are
+covered by "Resources not listed in refsIndex" below.
 
 ## Node fields
 
@@ -63,6 +66,39 @@ Do not call a missing field data loss without checking node type, component defi
 
 Compare an instance against its direct definition layer. Align instance children through `componentNodeRef`. Only differing properties appear in `override`; matching properties are inherited. For nested instances, compare first against the corresponding nested node in the outer component/variant, not directly against a deeper component definition across hierarchy levels.
 
+## Resources not listed in refsIndex
+
+Compact DSL is intentionally a **skeleton plus an index**, not a complete resource inventory.
+It does not expand the inside of component instances (the instance node and its
+`override`/relationship fields are summarized), and it folds vector subtrees into
+`vectorRef`. Any style or variable that is used only by those unexpanded parts can be
+missing from `refsIndex` and from a plain `roots` traversal.
+
+Measured on a real client (node `79:65397`): `refsIndex` listed 1 style, but
+instance-internal nodes carried 2 more styles (`34:1213 text-color-regular`,
+`22:803 fill/fill-color-blank`); `refsIndex` listed 15 variables, while the node tree's
+`boundVariables` held 16 (the extra `ee3a9993…/85:220` FLOAT was inside the instance).
+Do not present `refsIndex` as the complete resource set.
+
+Discovery paths, in order:
+
+1. **Continue the DSL on the definition.** For references reachable through a component or
+   variant, call `get_node_dsl({ guid: componentRef })` (and continue the component
+   closure). Detach instances with `isDetachInstance: true` only when the user explicitly
+   asks to expand them.
+2. **Run the bounded node resource sweep.** When the user needs a definitive set of style
+   and variable ids for a subtree, use recipe V4 in
+   [eval-script-recipes.md](eval-script-recipes.md): it walks the Plugin API node tree with
+   a node/depth cap, collects `fillStyleId` / `strokeStyleId` / `textStyleId` /
+   `effectStyleId` / `gridStyleId` and `VARIABLE_ALIAS` ids from `boundVariables`, and
+   reports `truncated`.
+3. **Report the gap.** If neither path was run, say that the resource set is limited to
+   `refsIndex` and may miss instance-internal or folded-vector resources.
+
+Instance-internal nodes are reachable through the Plugin API tree even though compact DSL
+does not expand them; if a specific node type does not expose children, report that gap
+instead of claiming completeness.
+
 ## Reference location defines semantics
 
 The property containing a variable or style reference defines what it controls:
@@ -90,13 +126,13 @@ variable:<variableId>$<modeId>
 
 Rules:
 
-1. Prefer `refsIndex.variables[].id`; pass only variable IDs in `variableIds`.
-2. Batch calls with `read_variables({ variableIds })`.
-3. With `$modeId`, read the matching mode entry from the returned variable's `values`.
-4. Without a mode ID, use the first returned mode as the desktop-client default convention and state that convention.
+1. Prefer `refsIndex.variables[].id`; pass only variable IDs to the resolution recipe.
+2. Resolve the whole batch with the `eval_script` variable recipe (V1: `pixso.variables.getVariableByIdAsync`), retrying once if the first call fails right after a file switch.
+3. With `$modeId`, read the matching mode entry from the returned variable's `valuesByMode`.
+4. Without a mode ID, use the first mode declared in the variable collection's `modes` order as the desktop-client default convention and state that convention.
 5. If a variable value aliases another variable, add that alias ID to the pending set until no new alias appears.
 
-Variable IDs may be local `session:local` IDs or compound IDs with a file prefix. Do not infer local/remote origin from string shape alone; use actual tool resolution and returned data.
+Variable IDs may be local `session:local` IDs or compound IDs with a file prefix. Do not infer local/remote origin from string shape alone; use actual tool resolution and returned data. A subscribed library's variable id has the form `<prefix>/<localId>`: pass that DSL id directly to `pixso.variables.getVariableByIdAsync`; do not match it against `teamLibrary` keys (V3 only supplies collection/mode names and `valuesByMode`).
 
 ## Style references
 
@@ -108,9 +144,9 @@ style:<styleId>
 
 Rules:
 
-1. Prefer `refsIndex.styles[].id`; pass only style IDs in `styleIds`.
-2. Always call `read_styles({ styleIds })` once; it returns local and currently selected-library results together, so do not split the query by origin.
-3. Deduplicate with the returned `references` mapping (requested ID → `$style/...` key) and the `$style/...` keys rather than concatenating results. The current response has no `isLocal` field, so do not infer origin from it.
+1. Prefer `refsIndex.styles[].id`; pass only style IDs to the resolution recipe.
+2. Resolve the batch with the `eval_script` style recipe (S1: `pixso.getStyleByIdAsync`); fall back to the local style inventory (S2) for local ids, and read a subscribed library's style values with `getStylesInLibraryAsync` (S3) when the id belongs to a library. Pure read, no import required.
+3. Deduplicate by raw style id and report every unresolved id rather than inventing a definition.
 4. Text styles bind multiple properties: use style-defined properties from the style and preserve node text properties the style does not define.
 
 ## Component references
@@ -118,8 +154,11 @@ Rules:
 - `componentRef`: primary key for retrieving concrete component/variant structure.
 - `componentSetRef`: containing component set for variant axes and candidate variants.
 - `refsIndex.componentSets[].variants`: lightweight variant ID/name/property summary.
-- `read_components().componentSets[].variantPropMap`: when a complete variant list or variant axes are needed, read the axes and values, then resolve a concrete variant with `query_nodes({ nodeIds: [{ nodeId, variantName }], searchDepth: 1 })` and use the returned real component `guid`.
+- `eval_script` variant-children recipe (C2): when a complete variant list or variant axes are needed, enumerate the component-set children to read the `axis=value` names, then resolve a concrete variant with `query_nodes({ nodeIds: [{ nodeId, variantName }], searchDepth: 1 })` and use the returned real component `guid`.
 - `get_node_dsl({ guid: componentSetId })`: component-set and variant node structure; potentially large.
+- Actual component key of a node: `pixso.getNodeById(id).key`; for an INSTANCE, read
+  `await node.getMainComponentAsync()` first (recipe C5). Library/local component lists are
+  inventories only and are not reliable key lookups.
 
 When a component, variant, or component set is the requested root, `roots` must describe that real node. Lightweight relations belong in reference fields and `refsIndex`; they must not replace the requested root.
 

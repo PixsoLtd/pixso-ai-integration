@@ -1,10 +1,11 @@
 ---
 name: pixso-read-dsl
-description: Use Pixso desktop MCP get_node_dsl to inspect compact DSL, detach and expand instances when explicitly requested, recursively resolve variable, style, component, and asset references, retrieve complete node semantics or explicitly scoped full data, and fall back to DSL plus screenshots when design_to_code fails or returns unusable output.
+description: Use Pixso desktop MCP get_node_dsl to inspect compact DSL, detach and expand instances when explicitly requested, recursively resolve variable, style, component, and asset references through eval_script recipes, retrieve complete node semantics or explicitly scoped full data, and fall back to DSL plus screenshots when design_to_code fails or returns unusable output.
 disable-model-invocation: false
 references:
   - ./references/compact-dsl.md
   - ./references/full-data-workflows.md
+  - ./references/eval-script-recipes.md
 ---
 
 # Pixso Read DSL
@@ -17,17 +18,33 @@ This skill targets the Pixso desktop MCP registered in the current runtime. The 
 
 Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` once. Check once per session; do not repeat it before every tool call.
 
-1. This skill requires `requires: { "pixso": ">=3.0.10", "mcpSchema": 2 }`. Read `editorVersion` (Pixso version) and `schemaVersion` (tool-contract version, may be absent) from the response.
+1. This skill requires `requires: { "pixso": ">=3.0.10", "mcpSchema": 3 }`. Read `editorVersion` (Pixso version) and `schemaVersion` (tool-contract version, may be absent) from the response.
 2. If `editorVersion` is `v0.0.0`, empty, or unparsable (a development placeholder), skip the version gate, state that the current Pixso version cannot be confirmed, and continue the task.
-3. If `editorVersion` is known and lower than `3.0.10`, tell the user clearly: "Current Pixso editorVersion is X; this skill requires Pixso >= 3.0.10. Upgrade Pixso or use a matching skill version." Do not perform write operations before the user confirms.
-4. If the response contains `schemaVersion` and it is not `2`, tell the user that the skill or the client must be updated, and stop write operations.
+3. If `editorVersion` is known and lower than `3.0.10`, tell the user clearly: "Current Pixso editorVersion is X; this skill requires Pixso >= 3.0.10. Upgrade Pixso or use a matching skill version." This skill is read-only, so continue reads after reporting.
+4. If the response contains `schemaVersion` and it is not `3`, tell the user that the skill or the client must be updated. Continue read-only work; never write from this skill.
 5. If the response has no `schemaVersion`, report "the current client does not declare a tool-contract version", record a warning, and continue. Never block read-only flows for this reason.
-6. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info()` first and then retry (there is no dedicated error code). Call `get_mcp_server_info()` in the same session, then retry the original call. Do not open a new session to bypass it.
+6. Remote MCP deployments do not expose `get_mcp_server_info`. When that tool is absent, state that the handshake tool is unavailable for this deployment, never fabricate a version, and continue; Remote MCP does not enforce the handshake gate.
+7. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info()` first and then retry (there is no dedicated error code). Call `get_mcp_server_info()` in the same session, then retry the original call. Do not open a new session to bypass it.
 
 ## Required references
 
 - Read [references/compact-dsl.md](references/compact-dsl.md) whenever interpreting `get_node_dsl` output.
-- Also read [references/full-data-workflows.md](references/full-data-workflows.md) for complete semantics, full-data requests, recursive component resolution, or asset export.
+- Read [references/full-data-workflows.md](references/full-data-workflows.md) for complete semantics, full-data requests, recursive component resolution, or asset export.
+- Read [references/eval-script-recipes.md](references/eval-script-recipes.md) before resolving variables, styles, components, pages, or file-level inventories. That file states which recipes are device-verified.
+
+## Tool surface
+
+The external Pixso MCP surface is eleven tools on Desktop and VS Code; Remote MCP exposes the same set minus `get_mcp_server_info` (ten tools). This skill reads through six of them plus the one-time handshake:
+
+- `get_mcp_server_info` — one-time session handshake.
+- `get_node_dsl` — compact / complete / detached DSL for a node.
+- `query_nodes` — resolve concrete components and variants from known ids.
+- `eval_script` — Plugin API reads that replace the retired read tools.
+- `get_export_image` — export nodes referenced by the DSL.
+- `get_screenshot` — visual context for the code-generation fallback.
+- `fetch_context` — current file, page, and selection context when no GUID exists.
+
+The MCP tools `read_variables`, `read_styles`, `read_components`, `get_top_level_frames`, `read_comments`, `check_layout`, `refine_generated_code`, `load_guidelines`, `list_style_tags`, `get_style_guide`, `take_screenshot`, `query_all_unique_props`, `replace_props`, `write_styles`, and `write_variables` are **retired**. Never call them and never claim you called them; use the recipes instead. (`read_component_config_data` remains available but is owned by `pixso-component-config`; this skill does not need it.)
 
 ## Trigger boundary
 
@@ -47,21 +64,19 @@ Normal design-to-code work must try `design_to_code` first through `pixso-design
 ## Related tools
 
 - `get_node_dsl`: use `simplify: true, isDetachInstance: false` by default for compact DSL; use `simplify: false, isDetachInstance: false` only when the user explicitly wants the complete tree-shaped DSL for the requested node in one response. Use `isDetachInstance: true` only when the user asks to detach instances, expand their children, or inspect their contents as ordinary nodes.
-- `read_variables`: read design variables and variable sets. Pass raw IDs in `variableIds` (at most 100 per call) or a variable set in `variableSetId`; without filters it returns local and currently selected-library variables. Returns `variableSets` (set name → `{ id, modes }`) and `variables` (variable name → `{ id, type, variableSet, values }`, where `values` maps each mode name to its value), plus `references` (requested ID → `$variableName`) and `unresolved` when applicable.
-- `read_styles`: read shared styles. Pass raw IDs in `styleIds`; `types` selects `color`, `text`, `effect`, or `grid` (`fill`/`stroke` are aliases of `color`; default `color,text,effect`). Returns `styles` (keyed by `$style/...`, each with `type`, `styleKey`, and style fields) and `gridStyles` for grid types (styleKey → `{ styleKey, guid, name, layoutGrids }`), plus `references` (requested ID → `$style/...`) and `unresolved` when applicable.
-- `read_components`: read reusable components and component sets. With no arguments it returns local and currently selected-library inventory; component-set items are `{ id, name, desc?, variantPropMap? }`, where `variantPropMap` maps each variant axis to its allowed values. Returns `components`, `componentSets`, plus `references` / `unresolved` / `dependencies.variants` when applicable.
-- `query_nodes`: resolve concrete components from `read_components` ids; resolve component-set variants with `nodeIds: [{ nodeId, variantName }]` and use the returned real component `guid` for `apply_design`.
+- `query_nodes`: resolve concrete components from known component ids; resolve component-set variants with `nodeIds: [{ nodeId, variantName }]` and use the returned real component `guid` for design editing.
+- `eval_script`: read-only Plugin API access. Use it for pages, variables, local styles, subscribed-library style/variable values, component-set variant children, and fallback subtree reads. Read the recipes first; `eval_script` is registered as a read-level tool, so reads work in read-only files and previews.
 - `get_export_image`: export vectors or images by node GUID.
-- `get_top_level_frames`: retrieve pages and top-level frames for a user-approved batched full-file query.
+- `get_screenshot`: single-node screenshot for the code-generation fallback; it takes one `guid`, not an array.
 
 ## Required workflow
 
-1. **Resolve the node and scope.** Get the GUID from a Pixso URL `item-id`, a user-provided GUID, or current selection. If the user only says "full", clarify the scope using the full-data reference.
+1. **Resolve the node and scope.** Get the GUID from a Pixso URL `item-id`, a user-provided GUID, or current selection (`fetch_context`). If the user only says "full", clarify the scope using the full-data reference.
 2. **Choose the DSL mode.** By default, call `get_node_dsl({ guid, simplify: true, isDetachInstance: false })`, inspect `roots` and `refsIndex`, and continue through the reference closure. When the user explicitly requests all tree-shaped data for the node in one response, call `get_node_dsl({ guid, simplify: false, isDetachInstance: false })`. Only for explicit detachment/expansion requests, call `get_node_dsl({ guid, isDetachInstance: true })`. Detachment takes precedence over `simplify`: read expanded instance children from `pixTreeNodes`, expect empty `pixComponentTreeDslNodes`, and retain instance `componentName` when available. Detachment does not return every node property. Never describe any mode as raw Kiwi or decoded JSON.
 3. **Scan recursively.** In compact mode, traverse the complete object graph under `roots`, including `children` and `override`. In detached mode, traverse `pixTreeNodes` and all `childNode` entries. Never inspect only top-level node fields.
-4. **Collect used references.** Only in compact mode, gather components, variables, styles, vectors, and images from property values and `refsIndex`, preserving the property location that gives each reference its meaning. Do not assume detached output has `refsIndex`.
+4. **Collect used references.** Only in compact mode, gather components, variables, styles, vectors, and images from property values and `refsIndex`, preserving the property location that gives each reference its meaning. `refsIndex` is a fast skeleton index, not a complete resource inventory: compact DSL does not expand instance internals or folded vectors. When the user needs a definitive style/variable id set, run the bounded node resource sweep (recipe V4) instead of assuming `refsIndex` is complete; otherwise report the coverage limitation. Do not assume detached output has `refsIndex`.
 5. **Resolve the component closure.** For compact reference analysis, call `get_node_dsl` for every unvisited `componentRef`, collect newly discovered references, and repeat with a visited set until no new component references appear. Detached output already expands instance children, so do not apply this closure by default.
-6. **Resolve variables and styles in batches.** After the compact component closure stabilizes, batch calls to `read_variables` and `read_styles`. Add variable aliases to the pending set until no new aliases appear. In detached mode, handle only references actually present and resolvable in the returned tree.
+6. **Resolve variables and styles in batches.** After the compact component closure stabilizes, batch-resolve the collected ids with the `eval_script` recipes (V1/V2 and V3 for library variables, S1 and S3 for styles). If the relevant resources may sit inside instances, run the bounded node resource sweep (V4) first and resolve the ids it returns with the same recipes. Add variable aliases to the pending set until no new aliases appear; a variable read can fail once right after a file switch, so retry once. In detached mode, handle only references actually present and resolvable in the returned tree.
 7. **Export only when requested.** Keep references for structural analysis. Export real files only when the user needs them.
 8. **Check completion.** Complete the requested scope only when all reference sets stop growing and every unresolved item is reported.
 
@@ -83,17 +98,21 @@ while pendingComponents contains an unvisited ID:
 - `componentRef` identifies the component or concrete variant used by the instance and is the primary structural lookup key.
 - `componentSetRef` identifies the containing component set; it does not replace `componentRef`.
 - `componentNodeRef` aligns an instance child with its component-definition node for inherited values and overrides.
-- `refsIndex.componentSets[].variants` is a lightweight summary. When a complete variant list or variant axes are needed, call `read_components()` and read `componentSets[].variantPropMap`; resolve a concrete variant with `query_nodes({ nodeIds: [{ nodeId, variantName }], searchDepth: 1 })` and use the returned real component `guid`. `searchDepth` is required; use 1-3 for targeted lookups. Use `get_node_dsl(componentSetId)` for component-set structure.
-- Use `read_components()` only for an explicitly requested inventory, variant axes, or candidate filtering, never as the default next call.
+- `refsIndex.componentSets[].variants` is a lightweight summary. When a complete variant list or variant axes are needed, enumerate the component-set variant children with the `eval_script` recipe (C2), then resolve a concrete variant with `query_nodes({ nodeIds: [{ nodeId, variantName }], searchDepth: 1 })` and use the returned real component `guid`. `searchDepth` is required; use 1-3 for targeted lookups. Use `get_node_dsl(componentSetId)` for component-set structure.
+- Use the `eval_script` component inventory recipes (C1 local, C3 libraries) only for an explicitly requested inventory, variant axes, or candidate filtering, never as the default next call.
+- To resolve the actual component key of a specific node, use `pixso.getNodeById(id).key`; for an INSTANCE read `await node.getMainComponentAsync()` first (recipe C5). The library/local component lists are inventories only and are not reliable key lookups (measured 1/152 and 8/152 coverage).
+- Remote library components are not local nodes: their definition tree is unavailable without importing them into the file first (a write owned by design editing). Report that limitation instead of inventing a structure.
 
 ## Variables and styles
 
 - Prefer `refsIndex.variables[].id` and `refsIndex.styles[].id`; do not re-parse IDs from display strings when indexed IDs exist.
-- For `variable:<id>$<modeId>`, pass only `<id>` in `variableIds`. When a mode ID exists, select the value by mode name from the returned variable's `values`. Without a mode ID, use the first mode declared in the variable set's `modes` order and state that convention.
-- When a variable value is an alias, query the alias ID and repeat until no new aliases appear.
-- For `style:<id>`, pass only `<id>` in `styleIds`.
-- Call `read_styles({ styleIds })` once for the whole batch; it returns local and currently selected-library results together. Deduplicate with the returned `references` mapping and the `$style/...` keys. The current response has no `isLocal` field, so do not use it to infer origin; state the limitation when origin cannot be confirmed.
+- For `variable:<id>$<modeId>`, resolve the raw `<id>` with `pixso.variables.getVariableByIdAsync` (recipe V1). When a mode ID exists, select the value by mode name from the returned variable's `valuesByMode`. Without a mode ID, use the first mode declared in the variable collection's `modes` order and state that convention.
+- When a variable value is an alias, resolve the alias ID and repeat until no new aliases appear.
+- For `style:<id>`, resolve the raw `<id>` with `pixso.getStyleByIdAsync` (recipe S1); fall back to a local style inventory (S2) for local ids, and read a subscribed library's style values with `pixso.getStylesInLibraryAsync(libraryFileKey)` (recipe S3) when the id belongs to a library. Library style values are a pure read that works in design and preview.
+- Library variable values are read with recipe V3 (`pixso.teamLibrary.getAvailableLibraryVariableCollectionsAsync()` / `getVariablesInLibraryCollectionAsync(collectionKey)`), which returns `valuesByMode` keyed by mode id and works in preview; no import is required. A library variable's DSL id is `<prefix>/<localId>`: pass it directly to `getVariableByIdAsync`, and do not match it against `teamLibrary` keys — `teamLibrary` only supplies collection/mode names and values.
+- The current `eval_script` style/variable reads do not report `isLocal` / `source` / `libraryId` uniformly, so do not infer origin from an ID format; when a resource comes from a subscribed library, it is identified through the library metadata/value recipes (S3/V3/C3), not through the id shape.
 - A text style controls the properties defined by the style; text properties not covered by the style still come from the node.
+- Report every unresolved variable or style id instead of inventing a definition.
 
 ## Asset export
 
@@ -108,13 +127,14 @@ get_export_image({
   }
 })
 ```
+
 - `refsIndex.assets` contains image hashes, not node GUIDs. Never pass an asset hash directly to `get_export_image`.
 - To export an image, find the node in `roots` whose `fills[]` contains `type === "asset"` with the matching asset ID, then export that node's `id`.
 - Download temporary URLs immediately with a raw HTTP client; do not use a webpage reader that summarizes response content.
 
 ## Analysis output format
 
-When the user asks for DSL analysis, report query context, node overview, layout and sizing, content and visual properties, component relationships, resolved references, and conclusions or exceptions in that order. Query context must state the GUID, `simplify` mode, `isDetachInstance` mode, data source, and whether the IDE/MCP Host reported truncation. Conclusions must list default omissions or inheritance, unresolved IDs, failures, and tools still needed.
+When the user asks for DSL analysis, report query context, node overview, layout and sizing, content and visual properties, component relationships, resolved references, and conclusions or exceptions in that order. Query context must state the GUID, `simplify` mode, `isDetachInstance` mode, data source (`get_node_dsl` and which `eval_script` recipes resolved references), and whether the IDE/MCP Host reported truncation. Conclusions must list default omissions or inheritance, unresolved IDs, failures, and tools still needed.
 
 When the user asks only for raw DSL, return or save it without forcing an analysis report. When the user asks about one property, return only the relevant parts.
 
@@ -123,12 +143,16 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 - Do not describe compact DSL as a raw file or complete Kiwi data.
 - Do not default to `simplify: false` for compact DSL, reference analysis, or code-generation fallback. Use complete tree-shaped DSL only when the user explicitly requests all node data in one response.
 - Do not enable `isDetachInstance` to obtain more properties. It requires explicit detachment/expansion intent, and its result must not be interpreted through compact `roots/refsIndex` fields.
-- Do not traverse a full file or call unfiltered `read_components`, `read_variables`, or `read_styles` without explicit scope confirmation.
+- Do not traverse a full file or run an unfiltered inventory recipe (pages, components, styles, variables, libraries) without explicit scope confirmation.
 - Do not omit `children`, `override`, or references discovered in component DSL.
-- Do not pass `variable:` / `style:` prefixes or `$modeId` suffixes to lookup tools.
+- Do not present `refsIndex` as a complete resource inventory. Instance internals and folded vectors are deliberately not expanded; use the bounded sweep (V4) or continue the DSL on `componentRef` when the resource set matters, and report any coverage gap.
+- Do not use component-list matches as proof of a node's actual component key. Read `getNodeById(id).key` (and `getMainComponentAsync()` for instances) per recipe C5.
+- Do not pass `variable:` / `style:` prefixes or `$modeId` suffixes to the lookup APIs; pass only the raw id. For library variables pass the DSL `<prefix>/<localId>` id directly; do not match it against `teamLibrary` keys.
 - Do not pass asset hashes as export GUIDs.
+- Do not call a retired MCP tool. Use the matching `eval_script` recipe and never claim the retired tool ran.
+- Do not claim a remote library component's definition was read; it requires an import into the file, which this skill does not perform. Library style values (S3) and variable values (V3) are readable without an import.
 - Do not call a missing field data loss before checking default omission, definition inheritance, node applicability, and override rules.
-- Do not infer response origin from a tool name; inspect response structure, IDs, `references`, and `unresolved`.
+- Do not infer response origin from a tool name; inspect response structure, IDs, and unresolved sets.
 - Do not bypass an available `design_to_code` call for ordinary code generation. Use this skill as fallback only after a genuine failure or unusable result, unless the user explicitly requested DSL/reference inspection or instance detachment/expansion.
 
 ## Failure handling
@@ -136,6 +160,8 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 - If MCP is unavailable, ask the user to open the target file in Pixso desktop, enable desktop MCP, and retry.
 - If no usable `item-id`, GUID, or selection exists, request a node-level URL/GUID or confirmation to use current selection.
 - If a component/reference lookup fails, preserve its ID, continue independent lookups, and report it as unresolved instead of inventing a definition.
+- If `pixso.variables.getLocalVariablesAsync` / `getLocalVariablesAsync` throws right after a file switch (error shaped like `in getLocalVariablesAsync: <number>`), retry the same read once before reporting the failure.
+- If `eval_script` is unavailable or rejects the read, report the limitation; do not replace the read with a guessed definition.
 - Do not infer truncation from byte size. Only when the IDE/MCP Host explicitly reports truncation, or the user explicitly reports incomplete data, ask the user to choose between querying again with `simplify: true` or calling `simplify: false` through curl/an equivalent raw HTTP client and saving the complete response for file-based analysis. Never choose for the user.
 - If the user requests raw Kiwi or decoded JSON, state that desktop MCP does not provide it; do not disguise compact DSL as a substitute.
 - If screenshot capture fails during code-generation fallback, continue only with checks that are safe from structure alone and clearly report that visual verification was unavailable.
@@ -144,9 +170,10 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 
 - Compact mode traversed initial `roots`, all `children`, and all `override` values; detached mode traversed `pixTreeNodes` and all `childNode` entries.
 - Every used `componentRef` in compact reference analysis was queried until the set stabilized; detached mode did not incorrectly apply that closure.
-- Variables, styles, vectors, and assets discovered in component DSL were collected.
-- Every variable ID and alias was queried and the alias set stopped growing.
-- Style results were deduplicated with the `references` mapping and `$style/...` keys.
+- Variables, styles, vectors, and assets discovered in component DSL were collected; if the scope included instance internals or folded vectors, the bounded resource sweep (V4) ran or the coverage gap was reported.
+- Component keys were resolved with `getNodeById(id).key` / `getMainComponentAsync()` rather than inferred from a component list.
+- Every variable ID and alias was resolved through the recipe (with the file-switch retry) and the alias set stopped growing.
+- Style ids were resolved through the recipe, read from a subscribed library through S3 when local resolution failed, or reported as unresolved; library style/variable values were read without an import.
 - Requested real assets were exported and saved, or failures were reported.
 - Every unresolved reference was listed without guessed values.
 - For a code-generation fallback, the `design_to_code` failure/unusable result was recorded, DSL and screenshot context were used, and the fallback output continued through normal cleanup and verification.

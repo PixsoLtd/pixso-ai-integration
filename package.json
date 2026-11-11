@@ -1,9 +1,9 @@
 {
   "name": "pixso-ai-integration",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "requires": {
     "pixso": ">=3.0.10",
-    "mcpSchema": 2
+    "mcpSchema": 3
   },
   "private": true,
   "description": "Pixso plugin package for Claude Code, Cursor, and Gemini CLI local plugin workflows.",

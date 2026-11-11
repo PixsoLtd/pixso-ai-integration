@@ -17,13 +17,15 @@ Use this reference only after the requested draft/design work is complete and th
 
 Non-component spec items are valid only when bound to pre-spec draft nodes, never only to the spec board. Raw draft values must be resourceized, written back with `U()`, then documented with the same key:
 
-- Color: variable on draft `fillPaints` / `strokePaints`.
-- Typography: `$style/...` on draft text `textStyle`.
-- Effects: `$style/...` on draft node `effects`.
-- Spacing: number variable on draft autoLayout `gap` / `padding`.
-- Radius: number variable on draft `cornerRadius`.
+- Color: color variable bound to draft `fillPaints` / `strokePaints` (eval recipe W1, or a `$variableName` token refreshed by `fetch_context`).
+- Typography: text style bound to draft text `textStyle` (eval recipe W2, or a `$style/...` token refreshed by `fetch_context`).
+- Effects: effect style bound to draft node `effects`.
+- Spacing: number variable bound to draft autoLayout `gap` / `padding`.
+- Radius: number variable bound to draft `cornerRadius`.
 
 Existing resources may be documented only when already bound to the correct draft property. Never create board-only tokens/styles.
+
+Creating a missing variable or style uses the `eval_script` recipes W3/W4 in `eval-script-recipes.md`. Those writes are unverified: run them only on an editable file and read the resource back before documenting it. Do not claim a token bound when `apply_design` feedback reports it unresolved.
 
 ## Showcase Board Modules
 

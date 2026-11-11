@@ -4,6 +4,20 @@
 
 Each plugin release lists the corresponding Pixso version.
 
+## v1.0.18
+
+Pixso: 3.0.10 (2026-11-11)
+
+### Improvements
+- Skills target the consolidated eleven-tool Pixso MCP surface: `get_mcp_server_info`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `design_to_code`, `code_to_design`, `get_node_dsl`, `get_export_image`, `get_screenshot`, and `read_component_config_data` (Remote exposes ten without `get_mcp_server_info`). Design editing and read-DSL now read variables, styles, components, pages, and comments through documented `eval_script` recipes instead of the retired read tools. `read_component_config_data` stays in the surface because its component-family data comes from the host DSL/D2C pipeline (`componentNormName`/`aliasName`/`propDefMap`/`attr`/`subLayers`) and cannot be rebuilt equivalently with `eval_script`.
+- `eval_script` is documented as read-level: reads work in read-only and preview files, write APIs are rejected there by the host, and canvas writes stay on `apply_design`. The recipes cover the transient variable-read failure after a file switch and the comment-read scopes.
+- The guidance previously served by `load_guidelines`, `list_style_tags`, `get_style_guide`, and `refine_generated_code` ships as skill references, so creative direction and code-refinement tag guidance remain available without those tools.
+- Subscribed-library style values and variable values can be read without importing them: `eval_script` exposes `pixso.getStylesInLibraryAsync` for full library styles and `pixso.teamLibrary.getAvailableLibraryVariableCollectionsAsync` / `getVariablesInLibraryCollectionAsync` for per-mode variable values. Both are pure reads verified in design and preview, so the earlier "import only" guidance is removed; import remains only for bringing a style or variable entity into the current file.
+- Component-config and design-to-code complete the migration. Component-config generates parser JSON from `read_component_config_data` and uses an `eval_script` component inventory only when that interface is unavailable (its fallback CLI runs the same `eval_script` enumeration after the `get_mcp_server_info` handshake). Design-to-code resolves component-set variants with an `eval_script` recipe and reads the retired refinement tag guidance from `references/refine-tags.md` as static text. All five skills now target the eleven-tool surface.
+
+### Chores
+- All five skills and the compatibility table now require `mcpSchema 3`; Pixso 3.0.10 or later remains the minimum client.
+
 ## v1.0.17
 
 Pixso: 3.0.10 (2026-11-10)
