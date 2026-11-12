@@ -9,7 +9,7 @@ description: "Default to Pixso get_design_context to turn design nodes, pages, c
 
 Use the `get_design_context` workflow below; it is the only design-to-code entry point. Check the current connection's tool definitions first. Only if this tool is absent, is reported as unregistered or not implemented, returns `Method not found`, or returns an unusable result, fall back to `pixso-read-dsl` and combine node DSL with `get_screenshot` visual context to generate and verify the code. Node conversion failures, permission errors, and asset download failures do not trigger this fallback; report them instead.
 
-Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` once and keep the returned version and schema for the session. Remote MCP runs in a sandboxed headless browser and exposes the same handshake tool, but does not enforce the handshake gate.
+Before the first Pixso MCP tool call in a task, call `get_mcp_server_info` once and keep the returned version and schema for the session. Remote MCP runs in a sandboxed headless browser and exposes the same handshake tool, but does not enforce the handshake gate.
 
 ## Context
 

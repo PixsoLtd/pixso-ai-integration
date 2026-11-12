@@ -33,7 +33,7 @@ Use [pixso-prototype-interactions](../pixso-prototype-interactions/SKILL.md) to 
 
 ## Session Handshake (blocking, before the first call)
 
-Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` once. Check once per session; do not repeat it before every tool call.
+Before the first Pixso MCP tool call in a task, call `get_mcp_server_info` once. Check once per session; do not repeat it before every tool call.
 
 1. This skill requires `requires: { "pixso": ">=3.0.10", "mcpSchema": 3 }`. Read `editorVersion` (Pixso version) and `schemaVersion` (tool-contract version, may be absent) from the response.
 2. If `editorVersion` is `v0.0.0`, empty, or unparsable (a development placeholder), skip the version gate, state that the current Pixso version cannot be confirmed, and continue the task.
@@ -42,7 +42,7 @@ Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` onc
 5. If the response has no `schemaVersion`, report "the current client does not declare a tool-contract version", record a warning, and continue. Never block read-only flows for this reason.
 6. The same response may report `deploymentType`, `seat`, `filePermission`, and `skills.recommendedTag`. Use `filePermission` when explaining why writes are rejected, and ignore missing optional fields.
 7. Remote MCP also exposes `get_mcp_server_info` (it runs in a sandboxed headless browser); call it once at session start like Desktop/VSCode. Remote MCP does not enforce the handshake gate: if the call is unavailable, state that the handshake information is unavailable, never fabricate a version, and continue.
-8. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info()` first and then retry (there is no dedicated error code). Call `get_mcp_server_info()` in the same session, then retry the original call. Do not open a new session to bypass it.
+8. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info` first and then retry (there is no dedicated error code). Call `get_mcp_server_info` in the same session, then retry the original call. Do not open a new session to bypass it.
 
 ## Read Routing
 

@@ -9,12 +9,12 @@ The plugin version is independent from the Pixso client version. Use this table 
 
 ## How the handshake works
 
-- Every skill calls `get_mcp_server_info()` once per task before other Pixso MCP tools. Remote MCP runs in a sandboxed headless browser and exposes the same handshake tool; it does not enforce the handshake gate, so a missing handshake payload is reported and read-only work continues.
+- Every skill calls `get_mcp_server_info` once per task before other Pixso MCP tools. Remote MCP runs in a sandboxed headless browser and exposes the same handshake tool; it does not enforce the handshake gate, so a missing handshake payload is reported and read-only work continues.
 - When `editorVersion` is a real version and lower than the required Pixso version, the skill asks the user to upgrade Pixso or install a matching skill version before write operations.
 - `editorVersion` values such as `v0.0.0`, empty, or unparsable are development placeholders: the skill skips the version gate, reports that the version cannot be confirmed, and continues.
 - `schemaVersion` is compared with `mcpSchema` only when the client returns it. A client that does not return `schemaVersion` is reported as "does not declare a tool-contract version"; this is a warning and must not block read-only flows.
 - `Pixso 3.0.10` with the consolidated tool surface reports `schemaVersion: 3`. Skills that require `mcpSchema 3` must not write when the client declares a different schema version.
-- When a non-info tool call is rejected because the session has not completed the handshake, the current client returns a message localized to the client language (in every language it asks the agent to call `get_mcp_server_info()` first and then retry); it does not return a dedicated handshake error code. Call `get_mcp_server_info()` in the same session, then retry the original call. Older clients returned the info payload together with a handshake marker instead.
+- When a non-info tool call is rejected because the session has not completed the handshake, the current client returns a message localized to the client language (in every language it asks the agent to call `get_mcp_server_info` first and then retry); it does not return a dedicated handshake error code. Call `get_mcp_server_info` in the same session, then retry the original call. Older clients returned the info payload together with a handshake marker instead.
 
 ## Read and write paths in the consolidated external tool surface
 
