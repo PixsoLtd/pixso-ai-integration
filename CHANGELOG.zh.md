@@ -4,9 +4,9 @@
 
 记录插件版本及其对应的 Pixso 版本。
 
-## v1.0.18
+## v1.0.17
 
-Pixso: 3.0.10（2026-11-11）
+Pixso: 3.0.10（2026-11-12）
 
 ### 体验优化
 - 技能改为面向收敛后的 15 个可发现 Pixso MCP 工具：`get_mcp_server_info`、`get_design_context`、`get_metadata`、`fetch_context`、`query_nodes`、`apply_design`、`eval_script`、`get_node_dsl`、`get_export_image`、`get_screenshot`、`read_component_config_data`、`code_to_design`、`refine_generated_code`、`get_prototype_context` 和 `apply_prototype_interactions`；`design_to_code` 保留为可按名字调用的隐藏兼容工具（运行时共 16 个）。Remote MCP 运行在沙箱无头浏览器中，暴露相同的可发现集合（含握手工具）。设计转代码默认使用 `get_design_context`，在新工具不可用时保留旧版 `design_to_code` 流程作为兜底。设计编辑与读 DSL 改用文档化的 `eval_script` 配方读取变量、样式、组件、页面与评论，不再调用已下架的读取工具。`read_component_config_data` 保留在工具面：其组件族数据来自宿主 DSL/D2C 管线（`componentNormName`/`aliasName`/`propDefMap`/`attr`/`subLayers`），`eval_script` 无法等价重建。
@@ -17,18 +17,6 @@ Pixso: 3.0.10（2026-11-11）
 
 ### 其他变更
 - 5 个技能与兼容表均要求 `mcpSchema 3`，最低客户端仍为 Pixso 3.0.10。
-
-## v1.0.17
-
-Pixso: 3.0.10（2026-11-10）
-
-### 体验优化
-- 技能与收敛后的 Pixso MCP 工具集对齐：资源读取改用 `read_variables` / `read_styles` / `read_components`，截图改用单节点 `get_screenshot` 并重写截图预算，每个技能开头新增 `get_mcp_server_info` 会话握手；缺失 `schemaVersion` 时只告警、不阻断读取。
-- 组件配置的 fallback 脚本按新的 `read_components` 返回结构读取组件清单，输出组件集及其变体轴，不再依赖已下架的组件字段。
-- 设计编辑写入优先使用单点专用工具与 `apply_design`，`eval_script` 降为兜底，并补充网格样式绑定写法。
-
-### 其他变更
-- 在各插件清单中声明 `requires`（`pixso >= 3.0.10`、`mcpSchema 2`），并在根目录与两个分发包新增 `COMPATIBILITY.md`。
 
 ## v1.0.16
 

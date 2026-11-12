@@ -4,9 +4,9 @@
 
 Each plugin release lists the corresponding Pixso version.
 
-## v1.0.18
+## v1.0.17
 
-Pixso: 3.0.10 (2026-11-11)
+Pixso: 3.0.10 (2026-11-12)
 
 ### Improvements
 - Skills target the consolidated fifteen-tool discoverable Pixso MCP surface: `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `refine_generated_code`, `get_prototype_context`, and `apply_prototype_interactions`; `design_to_code` remains a hidden compatibility tool callable by name (16 runtime tools). Remote MCP runs in a sandboxed headless browser and exposes the same discoverable set, including the handshake tool. Design-to-code defaults to `get_design_context`, with the legacy `design_to_code` workflow preserved as a fallback when the new tool is unavailable. Design editing and read-DSL read variables, styles, components, pages, and comments through documented `eval_script` recipes instead of the retired read tools. `read_component_config_data` stays in the surface because its component-family data comes from the host DSL/D2C pipeline (`componentNormName`/`aliasName`/`propDefMap`/`attr`/`subLayers`) and cannot be rebuilt equivalently with `eval_script`.
@@ -17,18 +17,6 @@ Pixso: 3.0.10 (2026-11-11)
 
 ### Chores
 - All five skills and the compatibility table now require `mcpSchema 3`; Pixso 3.0.10 or later remains the minimum client.
-
-## v1.0.17
-
-Pixso: 3.0.10 (2026-11-10)
-
-### Improvements
-- Skills align with the consolidated Pixso MCP toolset: resource reads use `read_variables` / `read_styles` / `read_components`, screenshots use the single-node `get_screenshot` with a rewritten capture budget, and each skill starts with a `get_mcp_server_info` handshake that tolerates a missing `schemaVersion` instead of blocking reads.
-- Component-config fallback tooling reads the new `read_components` inventory shape and reports component sets with their variant axes instead of the retired component fields.
-- Design-editing writes prefer single-purpose tools and `apply_design`; `eval_script` is now a fallback only, with documented grid-style binding.
-
-### Chores
-- Declare `requires` (`pixso >= 3.0.10`, `mcpSchema 2`) in every plugin manifest and add `COMPATIBILITY.md` to the root and both distribution packages.
 
 ## v1.0.16
 
