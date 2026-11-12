@@ -1,6 +1,6 @@
 ---
 name: pixso-read-dsl
-description: Use Pixso desktop MCP get_node_dsl to inspect compact DSL, detach and expand instances when explicitly requested, recursively resolve variable, style, component, and asset references through eval_script recipes, retrieve complete node semantics or explicitly scoped full data, and fall back to DSL plus screenshots when design_to_code fails or returns unusable output.
+description: Use Pixso desktop MCP get_node_dsl to inspect compact DSL, detach and expand instances when explicitly requested, recursively resolve variable, style, component, and asset references through eval_script recipes, retrieve complete node semantics or explicitly scoped full data, and fall back to DSL plus screenshots when design_to_code fails or returns unusable output within the selected legacy code-generation workflow.
 disable-model-invocation: false
 references:
   - ./references/compact-dsl.md
@@ -23,7 +23,7 @@ Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` onc
 3. If `editorVersion` is known and lower than `3.0.10`, tell the user clearly: "Current Pixso editorVersion is X; this skill requires Pixso >= 3.0.10. Upgrade Pixso or use a matching skill version." This skill is read-only, so continue reads after reporting.
 4. If the response contains `schemaVersion` and it is not `3`, tell the user that the skill or the client must be updated. Continue read-only work; never write from this skill.
 5. If the response has no `schemaVersion`, report "the current client does not declare a tool-contract version", record a warning, and continue. Never block read-only flows for this reason.
-6. Remote MCP deployments do not expose `get_mcp_server_info`. When that tool is absent, state that the handshake tool is unavailable for this deployment, never fabricate a version, and continue; Remote MCP does not enforce the handshake gate.
+6. Remote MCP also exposes `get_mcp_server_info` (sandboxed headless browser); call it once at session start. Remote MCP does not enforce the handshake gate: if the call is unavailable, state that the handshake information is unavailable, never fabricate a version, and continue.
 7. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info()` first and then retry (there is no dedicated error code). Call `get_mcp_server_info()` in the same session, then retry the original call. Do not open a new session to bypass it.
 
 ## Required references
@@ -34,7 +34,7 @@ Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` onc
 
 ## Tool surface
 
-The external Pixso MCP surface is eleven tools on Desktop and VS Code; Remote MCP exposes the same set minus `get_mcp_server_info` (ten tools). This skill reads through six of them plus the one-time handshake:
+The external Pixso MCP surface has fifteen discoverable tools on Desktop, VS Code, and Remote, plus the hidden `design_to_code` compatibility tool callable by name. This skill uses the following tools plus the one-time handshake:
 
 - `get_mcp_server_info` — one-time session handshake.
 - `get_node_dsl` — compact / complete / detached DSL for a node.
@@ -44,7 +44,7 @@ The external Pixso MCP surface is eleven tools on Desktop and VS Code; Remote MC
 - `get_screenshot` — visual context for the code-generation fallback.
 - `fetch_context` — current file, page, and selection context when no GUID exists.
 
-The MCP tools `read_variables`, `read_styles`, `read_components`, `get_top_level_frames`, `read_comments`, `check_layout`, `refine_generated_code`, `load_guidelines`, `list_style_tags`, `get_style_guide`, `take_screenshot`, `query_all_unique_props`, `replace_props`, `write_styles`, and `write_variables` are **retired**. Never call them and never claim you called them; use the recipes instead. (`read_component_config_data` remains available but is owned by `pixso-component-config`; this skill does not need it.)
+The MCP tools `read_components`, `read_styles`, `write_styles`, `read_variables`, `write_variables`, `read_comments`, `check_layout`, `get_top_level_frames`, `load_guidelines`, `list_style_tags`, `query_all_unique_props`, `replace_props`, `get_style_guide`, `take_screenshot`, `get_variants`, `get_variable_sets`, `get_variables`, `get_local_styles`, `get_remote_styles`, `get_all_components`, `create_instance`, `set_bound_variables`, `set_fill_style`, `set_stroke_style`, `set_text_style`, and `set_grid_style` are **retired**. Never call them and never claim you called them; use the recipes instead. (`read_component_config_data` remains available but is owned by `pixso-component-config`; this skill does not need it.)
 
 ## Trigger boundary
 
@@ -57,9 +57,9 @@ Use this skill when the user:
 - asks for complete data, full data, or a complete component structure;
 - asks to export SVG or images based on DSL;
 - asks about differences between compact and legacy DSL; or
-- needs a code-generation fallback because `design_to_code` failed or returned output that cannot be used.
+- needs a code-generation fallback because `design_to_code` failed or returned unusable output within the selected legacy workflow.
 
-Normal design-to-code work must try `design_to_code` first through `pixso-design-to-code`. Enter this skill directly only for explicit DSL, reference, or detachment/expansion requests, or after `design_to_code` genuinely fails or returns unusable output. A code-generation fallback must combine node DSL with `get_screenshot` visual context for generation and verification. Compact DSL is not raw Kiwi, decoded JSON, or a full-file snapshot.
+Normal design-to-code work follows the workflow selected by `pixso-design-to-code`, which defaults to `get_design_context`. Code generation enters this skill only after switching to the legacy workflow and encountering a genuine `design_to_code` failure or unusable output. Explicit DSL, reference, or instance detachment/expansion requests may still enter directly. A code-generation fallback must combine node DSL with `get_screenshot` visual context for generation and verification. Compact DSL is not raw Kiwi, decoded JSON, or a full-file snapshot.
 
 ## Related tools
 
@@ -153,7 +153,7 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 - Do not claim a remote library component's definition was read; it requires an import into the file, which this skill does not perform. Library style values (S3) and variable values (V3) are readable without an import.
 - Do not call a missing field data loss before checking default omission, definition inheritance, node applicability, and override rules.
 - Do not infer response origin from a tool name; inspect response structure, IDs, and unresolved sets.
-- Do not bypass an available `design_to_code` call for ordinary code generation. Use this skill as fallback only after a genuine failure or unusable result, unless the user explicitly requested DSL/reference inspection or instance detachment/expansion.
+- Follow the workflow selected by `pixso-design-to-code` for ordinary code generation. Use this skill as a code-generation fallback only after a genuine `design_to_code` failure or unusable result within its legacy workflow; explicit DSL/reference inspection or instance detachment/expansion requests remain supported.
 
 ## Failure handling
 

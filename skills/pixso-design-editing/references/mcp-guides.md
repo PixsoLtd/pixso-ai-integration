@@ -10,11 +10,13 @@ Source: pixso-client-app `packages/design/service/mcp/tools/desktop/resources/gu
 
 > **Historical copy note:** these resource guides were written for the pre-consolidation
 > MCP tool surface. Tool names and tool tables inside are historical. The current external
-> surface is exactly eleven tools: `get_mcp_server_info`, `fetch_context`, `query_nodes`,
-> `apply_design`, `eval_script`, `design_to_code`, `code_to_design`, `get_node_dsl`,
-> `get_export_image`, `get_screenshot`, and `read_component_config_data`. Refinement tag
-> guidance is preserved in
-> [refine-tags.md](../../pixso-design-to-code/references/refine-tags.md); read that file instead of calling a refine tool.
+> surface has fifteen discoverable tools: `get_mcp_server_info`, `get_design_context`,
+> `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`,
+> `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`,
+> `code_to_design`, `refine_generated_code`, `get_prototype_context`, and
+> `apply_prototype_interactions`; `design_to_code` remains a hidden compatibility tool
+> callable by name. Refinement tag guidance is preserved in
+> [refine-tags.md](../../pixso-design-to-code/references/refine-tags.md); read that file before calling `refine_generated_code`.
 
 ---
 

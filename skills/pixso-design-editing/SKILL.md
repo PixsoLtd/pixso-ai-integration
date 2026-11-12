@@ -9,9 +9,9 @@ metadata:
 
 ## Tool Routing
 
-The external Pixso MCP surface is eleven tools on Desktop and VS Code. Remote MCP exposes the same set minus `get_mcp_server_info` (ten tools). Use only these, and use them through the routing below; do not delegate to another high-level design workflow:
+The external Pixso MCP surface is fifteen discoverable tools on Desktop, VS Code, and Remote (Remote runs in a sandboxed headless browser): `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `refine_generated_code`, `get_prototype_context`, and `apply_prototype_interactions`. `design_to_code` is a hidden compatibility tool for existing direct callers: callable by name, not listed in `tools/list`. Use only these, and use them through the routing below; do not delegate to another high-level design workflow:
 
-- `get_mcp_server_info` — one-time session handshake.
+- `get_mcp_server_info` — one-time session handshake; exposed on Desktop, VS Code, and Remote (Remote does not enforce the gate).
 - `fetch_context` — current file/selection context; also refreshes the client token stores used by `apply_design` style and variable tokens.
 - `query_nodes` — node and component queries in the current file.
 - `apply_design` — the primary canvas write path (structured DSL operations).
@@ -19,10 +19,15 @@ The external Pixso MCP surface is eleven tools on Desktop and VS Code. Remote MC
 - `get_node_dsl` — node/component DSL for inspection.
 - `get_export_image` — export a node as an image/SVG file.
 - `get_screenshot` — single-node visual verification.
+- `get_design_context` — default design-to-code entry point; owned by `pixso-design-to-code`.
+- `get_metadata` — explicit sparse structure inspection; owned by `pixso-read-dsl` and `pixso-design-to-code`.
+- `refine_generated_code` — optional code refinement on explicit user-selected tags; owned by `pixso-design-to-code`.
+- `get_prototype_context`, `apply_prototype_interactions` — prototype interaction reads/writes; owned by `pixso-prototype-interactions`.
 - `read_component_config_data` — current-file component-family data for component parser config; owned by `pixso-component-config`, not a general design read tool.
-- `design_to_code` and `code_to_design` — routing boundaries owned by other skills (see "Code-to-Design Reverse Boundary").
+- `code_to_design` — owned by `pixso-code-to-design`.
+- `design_to_code` — hidden compatibility tool for existing direct callers only; do not select it for new code-generation requests.
 
-The MCP tools `read_components`, `read_styles`, `write_styles`, `read_variables`, `write_variables`, `read_comments`, `check_layout`, `get_top_level_frames`, `refine_generated_code`, `load_guidelines`, `list_style_tags`, `query_all_unique_props`, `replace_props`, `get_style_guide`, and `take_screenshot` are **retired**. They do not exist in the current surface: never call them and never claim you called them. Their read workflows are replaced by `eval_script`; their static guidance content is preserved under `references/`.
+The MCP tools `read_components`, `read_styles`, `write_styles`, `read_variables`, `write_variables`, `read_comments`, `check_layout`, `get_top_level_frames`, `load_guidelines`, `list_style_tags`, `query_all_unique_props`, `replace_props`, `get_style_guide`, `take_screenshot`, `get_variants`, `get_variable_sets`, `get_variables`, `get_local_styles`, `get_remote_styles`, `get_all_components`, `create_instance`, `set_bound_variables`, `set_fill_style`, `set_stroke_style`, `set_text_style`, and `set_grid_style` are **retired**. They do not exist in the current surface: never call them and never claim you called them. Their workflows are replaced by `eval_script`; static guidance content is preserved under `references/`.
 
 Before writing any `eval_script` read or write script, read [references/eval-script-recipes.md](references/eval-script-recipes.md) and follow the recipe that matches the task.
 
@@ -38,7 +43,7 @@ Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` onc
 4. If the response contains `schemaVersion` and it is not `3`, tell the user that the skill or the client must be updated, and stop write operations.
 5. If the response has no `schemaVersion`, report "the current client does not declare a tool-contract version", record a warning, and continue. Never block read-only flows for this reason.
 6. The same response may report `deploymentType`, `seat`, `filePermission`, and `skills.recommendedTag`. Use `filePermission` when explaining why writes are rejected, and ignore missing optional fields.
-7. Remote MCP deployments do not expose `get_mcp_server_info`. When that tool is absent, state that the handshake tool is unavailable for this deployment, never fabricate a version, and continue; Remote MCP does not enforce the handshake gate.
+7. Remote MCP also exposes `get_mcp_server_info` (it runs in a sandboxed headless browser); call it once at session start like Desktop/VSCode. Remote MCP does not enforce the handshake gate: if the call is unavailable, state that the handshake information is unavailable, never fabricate a version, and continue.
 8. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info()` first and then retry (there is no dedicated error code). Call `get_mcp_server_info()` in the same session, then retry the original call. Do not open a new session to bypass it.
 
 ## Read Routing

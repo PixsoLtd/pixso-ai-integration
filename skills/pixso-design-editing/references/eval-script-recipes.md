@@ -5,7 +5,7 @@ All read workflows that used the retired MCP tools now run through `eval_script`
 the global `pixso` object, may use top-level `await`, and must return a JSON-compatible
 value. `console.log` output is **not** returned as the tool result.
 
-## How `eval_script` behaves in the eleven-tool surface
+## How `eval_script` behaves in the consolidated external tool surface
 
 - `eval_script` is registered with read side-effect level (`sideEffectLevel: "read"`).
   It is allowed in read-only files and preview state.
@@ -17,6 +17,10 @@ value. `console.log` output is **not** returned as the tool result.
   `apply_design` cannot express (shared-style create/bind, variable create/bind, grid
   style binding, prototype-adjacent property reset, batch ordinary-property edits that
   the DSL cannot address).
+- Return bounded data only: never return raw node objects; truncate long `name` /
+  `nodeText` values (for example `String(name).slice(0, 120)`) and cap arrays/samples.
+  A file can contain text nodes with names of hundreds of thousands of characters, and
+  one unbounded return can make the whole response unusable.
 - A script call creates one undo checkpoint and commits successful mutations together.
   An unhandled exception or a top-level `{ "error": ... }` result returns
   `rollback: { status: "attempted" | "failed" }`. "attempted" means the undo command was
@@ -73,8 +77,8 @@ const items = pixso.getLocalComponents();
 return {
   count: items.length,
   components: items.map((item) => ({
-    id: item.id,
-    name: item.name,
+    nodeId: item.nodeId,
+    name: String(item.name || "").slice(0, 120),
     type: item.type,
     key: item.key,
   })),
@@ -84,8 +88,10 @@ return {
 - Component sets and components are both returned. Distinguish them by `type`
   (`COMPONENT_SET` vs `COMPONENT`) when present; otherwise inspect the node with
   `get_node_dsl` or `query_nodes`.
-- Then call `query_nodes` with the returned ids to get the concrete component `guid`,
-  `descendants`, `propDefMap`, and `editable` before using an instance in
+- `getLocalComponents()` returns `nodeId`, not `id`: use `nodeId` as the component node
+  id/guid for follow-up reads. `item.id` is absent and must not be used.
+- Then call `query_nodes` with the returned `nodeId` values to get the concrete component
+  `guid`, `descendants`, `propDefMap`, and `editable` before using an instance in
   `apply_design`. A plain component-set query returns `isStateGroup: true` with only
   first-level children for editing local variants.
 
@@ -760,7 +766,7 @@ return {
 - Before importing, check whether the resource is already published/subscribed in the
   file (R5 `subscribed`) and whether the user wants a local copy at all.
 - Component metadata write-back (descriptions, exposed instance props) has no dedicated
-  tool in the eleven-tool surface; it must be done through `eval_script` Plugin APIs and is
+  tool in the consolidated external tool surface; it must be done through `eval_script` Plugin APIs and is
   **Unverified**.
 
 ### W6. Bind or unbind a grid style

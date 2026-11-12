@@ -6,7 +6,7 @@ longer part of the current surface, so reference resolution and file-level inven
 run through `eval_script` and `query_nodes`. (`read_component_config_data` remains an
 external tool for component parser config; it is owned by `pixso-component-config`.)
 
-## How `eval_script` behaves in the eleven-tool surface
+## How `eval_script` behaves in the consolidated external tool surface
 
 - `eval_script` is registered as a read-level tool. It is allowed in read-only files and
   preview state; read Plugin APIs execute there.
@@ -427,8 +427,8 @@ const items = pixso.getLocalComponents();
 return {
   count: items.length,
   components: items.map((item) => ({
-    id: item.id,
-    name: item.name,
+    nodeId: item.nodeId,
+    name: String(item.name || "").slice(0, 120),
     type: item.type,
     key: item.key,
   })),
@@ -437,7 +437,8 @@ return {
 
 - Distinguish components from component sets by `type` when present; otherwise follow up
   with `query_nodes` / `get_node_dsl` and report the resolved node type.
-- Use the returned ids only for `query_nodes` or `get_node_dsl`; never hand-write raw
+- `getLocalComponents()` returns `nodeId`, not `id`; `item.id` is absent. Use the returned
+  `nodeId` values only for `query_nodes` or `get_node_dsl`; never hand-write raw
   component keys.
 - This is an inventory. To resolve the actual component key of a specific node, use C5
   (`getNodeById(id).key` / `getMainComponentAsync()`), not a scan of this list.

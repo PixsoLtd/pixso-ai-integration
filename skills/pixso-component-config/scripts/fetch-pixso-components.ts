@@ -139,7 +139,7 @@ function buildInventoryScript(includeLibraries: boolean): string {
     "const components = [];",
     "const componentSets = [];",
     "for (const item of items) {",
-    "  const id = item && item.id;",
+    "  const id = item && (item.nodeId || item.id);",
     "  if (!id) continue;",
     "  const node = await pixso.getNodeByIdAsync(id);",
     '  const type = String((node && node.type) || (item && item.type) || "");',

@@ -5,7 +5,7 @@ node or component-set variant before generation, and they document the replaceme
 retired `read_components` variant read. The current surface has no `read_components` tool
 (`read_component_config_data` is a component-config interface, not a variant resolver).
 
-## How `eval_script` behaves in the eleven-tool surface
+## How `eval_script` behaves in the consolidated external tool surface
 
 - `eval_script` is registered as a read-level tool. Read Plugin APIs run in read-only files
   and preview state; write APIs are rejected by the host there. This skill never needs a
@@ -37,16 +37,18 @@ const items = (await pixso.getLocalComponents()) || [];
 return {
   count: items.length,
   components: items.map((item) => ({
-    id: item.id,
-    name: item.name,
+    nodeId: item.nodeId,
+    name: String(item.name || "").slice(0, 120),
     type: item.type,
     key: item.key,
   })),
 };
 ```
 
-- `getLocalComponents()` returns local components and component sets (state groups).
-- Use the returned `id` only for `query_nodes` / `get_node_dsl`; never hand-write ids.
+- `getLocalComponents()` returns local components and component sets (state groups) and
+  exposes `nodeId`, not `id`; `item.id` is absent.
+- Use the returned `nodeId` values only for `query_nodes` / `get_node_dsl`; never
+  hand-write ids.
 - This is inventory only. It does not return the component definition structure; use
   `pixso-read-dsl` when the generation task really needs the definition tree.
 

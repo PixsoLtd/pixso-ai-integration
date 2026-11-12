@@ -12,7 +12,7 @@ Use this skill when the user wants to import, paste, capture, push, or convert H
 
 ## Tool Surface
 
-The external Pixso MCP surface is eleven tools: `get_mcp_server_info`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `design_to_code`, `code_to_design`, `get_node_dsl`, `get_export_image`, `get_screenshot`, and `read_component_config_data`. Remote MCP exposes the same set minus `get_mcp_server_info` (ten tools). This skill calls `code_to_design` (and `get_screenshot` for optional visual verification); the retired helper tools of the pre-consolidation surface do not exist, so never call them and never claim you called them.
+The external Pixso MCP surface has fifteen discoverable tools: `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `refine_generated_code`, `get_prototype_context`, and `apply_prototype_interactions`; `design_to_code` remains as a hidden compatibility tool callable by name. Remote MCP exposes the same discoverable set. This skill calls `code_to_design` (and `get_screenshot` for optional visual verification); the retired helper tools of the pre-consolidation surface do not exist, so never call them and never claim you called them.
 
 ## Session Handshake (blocking, before the first call)
 
@@ -24,7 +24,7 @@ Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` onc
 4. If the response contains `schemaVersion` and it is not `3`, tell the user that the skill or the client must be updated, and stop write operations.
 5. If the response has no `schemaVersion`, report "the current client does not declare a tool-contract version", record a warning, and continue. Never block read-only flows for this reason.
 6. The same response may report `deploymentType`, `seat`, `filePermission`, and `skills.recommendedTag`. Use `filePermission` when explaining why writes are rejected, and ignore missing optional fields.
-7. Remote MCP deployments do not expose `get_mcp_server_info`. When that tool is absent, state that the handshake tool is unavailable for this deployment, never fabricate a version, and continue; Remote MCP does not enforce the handshake gate.
+7. Remote MCP also exposes `get_mcp_server_info` (it runs in a sandboxed headless browser); call it once at session start like Desktop/VSCode. Remote MCP does not enforce the handshake gate: if the call is unavailable, state that the handshake information is unavailable, never fabricate a version, and continue.
 8. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info()` first and then retry (there is no dedicated error code). Call `get_mcp_server_info()` in the same session, then retry the original call. Do not open a new session to bypass it.
 
 ## First-Action Gate

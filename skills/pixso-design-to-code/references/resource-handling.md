@@ -5,7 +5,7 @@
 Confirm that the tool call succeeded, then inspect its actual payload. If the MCP host wraps the payload JSON in a text content block, parse that JSON without discarding resource content returned in the same response. Do not infer the protocol from the tool name, port, or connection type.
 
 - **New Remote format:** the payload contains `pages` (entries with `code/path`) and `resourceManifest`, along with `componentsPages`, `extraPages`, `fonts`, and returned resources. Follow [Remote Resource Handling](./remote-resource-handling.md), not the Desktop workflow below. Do not invent `host/batch` values.
-- **Desktop URL format:** the response contains `pageEntries/codeEntries` and temporary URLs for retrieving code or assets. Continue with the existing workflow below.
+- **Desktop URL format:** the response contains `pageEntries/codeEntries` and temporary URLs for retrieving code or assets. Continue with the existing workflow below. HTML and ArkUI normal D2C responses contain only `pageEntries` because component extraction is disabled for those frameworks; an absent `codeEntries` is expected there, not a missing field.
 - **Unrecognized or incomplete data:** retain the original response and identify missing fields. Do not treat objects as URLs or interpret a missing `batch` as Remote call failure. Follow the main skill's failure rules for genuinely unusable code output.
 
 All download requirements, script arguments, temporary endpoints, and completion checks below apply only to the **Desktop URL format**. They do not require downloading metadata-only Remote fonts.

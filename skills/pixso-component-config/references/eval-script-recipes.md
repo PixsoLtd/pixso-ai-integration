@@ -7,7 +7,7 @@ rebuild equivalently. Use `eval_script`, `query_nodes`, and `get_node_dsl` only 
 interface is unavailable or its response is missing required fields. `read_components` and
 the other pre-consolidation helpers remain retired.
 
-## How `eval_script` behaves in the eleven-tool surface
+## How `eval_script` behaves in the consolidated external tool surface
 
 - `eval_script` is registered as a read-level tool. Read Plugin APIs run in read-only files
   and preview state; write APIs are rejected by the host there. This skill never needs a
@@ -43,7 +43,7 @@ const items = (await pixso.getLocalComponents()) || [];
 const components = [];
 const componentSets = [];
 for (const item of items) {
-  const id = item.id;
+  const id = item.nodeId;
   if (!id) continue;
   const node = await pixso.getNodeByIdAsync(id);
   const type = String((node && node.type) || item.type || "");
@@ -73,6 +73,8 @@ return {
 };
 ```
 
+- `getLocalComponents()` returns `nodeId`, not `id`; `item.id` is absent. The recipe maps
+  `nodeId` into the local `id` variable used below.
 - Use `id` only for follow-up `query_nodes` / `get_node_dsl`; never use it as a config key.
 - Use a normalized `name` as the component-family key candidate. Do not use variant names.
 - If `type` is missing on both the entry and the node, report the family as unclassified
@@ -204,5 +206,5 @@ return { libraryCount: result.length, libraries: result };
    real client; verify the definition shape before relying on it for `props.mappings`.
 2. `getLocalComponents()` return entries may not carry `type` on every client build; CC1
    reads the node type as a fallback, but a null node must be reported as unresolved.
-3. Remote MCP does not expose `get_mcp_server_info`; the handshake note in `SKILL.md`
+3. Remote MCP exposes `get_mcp_server_info` too (sandboxed headless browser); use the handshake note in `SKILL.md`
    applies, and Remote sessions may not serve the local plugin read APIs this skill needs.
