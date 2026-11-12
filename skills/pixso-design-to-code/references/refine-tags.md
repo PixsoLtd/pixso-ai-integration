@@ -1,21 +1,23 @@
 # Code refinement tags
 
-Static tag guides for optional refinement of `design_to_code` output. The MCP tool that used
-to serve this text (`refine_generated_code`) is retired from the current surface: read the
-guide for the tags the user selected and apply it to the saved generated code yourself.
-Never claim the retired tool ran.
+Static tag guides for optional refinement of `design_to_code` output. `refine_generated_code`
+belongs to the legacy `design_to_code` workflow: the tool remains callable in the current
+compatibility surface, but the default `get_design_context` workflow does not use it, and
+whether it will be retired together with `design_to_code` is pending a product decision.
+Read the guide for the tags the user selected and apply it to the saved generated code
+yourself; never claim a tool ran unless it actually ran.
 
 Source: pixso-client-app `packages/design/service/mcp/tools/desktop/resources/refinement.ts`
 and the refinement gate text in `.../tools/desktop/resources/descriptions.ts`. The tag guide
 text is unchanged; only the call instruction is adapted to this static reference.
 
-## Retired tool behavior (historical)
+## Tool behavior
 
-- The retired tool accepted one or more tags A-E and returned the official guide text for
-  those tags. It never edited files by itself: the agent applied the returned guide to the
+- `refine_generated_code` accepts one or more tags A-E and returns the official guide text for
+  those tags. It never edits files by itself: the agent applies the returned guide to the
   saved generated code.
-- The tool was optional and only used after the user explicitly selected tags. It was never
-  part of the mandatory default `design_to_code` post-processing.
+- The tool is optional and only used after the user explicitly selected tags. It is not part
+  of the mandatory default `design_to_code` post-processing.
 
 ## User-interaction gate
 

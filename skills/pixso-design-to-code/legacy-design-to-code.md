@@ -4,7 +4,9 @@ description: "Use Pixso MCP `design_to_code` to convert Pixso design nodes, scre
 disable-model-invocation: false
 references:
   - ./references/cleanup.md
+  - ./references/eval-script-recipes.md
   - ./references/html-framework-bridge.md
+  - ./references/refine-tags.md
   - ./references/resource-handling.md
   - ./references/remote-resource-handling.md
 ---
@@ -20,7 +22,7 @@ Use this skill when converting Pixso designs, pages, components, selected nodes,
 - After generation, use `references/resource-handling.md` to select the resource workflow from the actual response shape: keep the existing `resource-fetch.mjs` download workflow for Desktop URL responses; for Remote inline code + `resourceManifest` responses, follow `references/remote-resource-handling.md` to save code, process images, export layers on demand, and record font requirements without using the Desktop download script.
 - Use `get_screenshot` after generation to understand visual context for safe cleanup.
 - Follow `references/cleanup.md` for class semanticization, DOM / CSS paired replacement, unused `id` cleanup, and cleanup audit.
-- Use `refine_generated_code` only when the user explicitly asks for responsive layout, CSS variables, Tailwind, DRY extraction, or project design-system alignment.
+- Use `refine_generated_code` only when the user explicitly asks for responsive layout, CSS variables, Tailwind, DRY extraction, or project design-system alignment; read [references/refine-tags.md](references/refine-tags.md) before applying its guide text.
 - Keep `design_to_code` as the default entry point. Enter `pixso-read-dsl` directly for explicit DSL/reference/full-data requests. If `design_to_code` genuinely fails or returns output that cannot be used (except eligibility-gate failures), fall back to `pixso-read-dsl` and combine node DSL with `get_screenshot` visual context for code generation and verification.
 - Compact DSL is not raw Kiwi, decoded JSON, or a complete design-file snapshot. Do not treat it as a full raw input to the code-generation pipeline.
 
@@ -46,7 +48,7 @@ Before calling `design_to_code`:
 ## Required workflow
 
 1. **Confirm target and framework.** Determine GUIDs from URLs / selection and decide whether the target is `react`, `vue`, `html`, `flutter`, or `arkui`.
-2. **Call `design_to_code`.** Finish the decision above first. For supported frameworks, set the matching `clientFrameworks`; for unsupported frameworks, set `html` first and convert by following the HTML bridge rules. Use `get_variants` first only when the user asks for states, interactions, or variants. Show eligibility-gate failures as-is per the previous section. For other failures or unusable output, record the reason, use `pixso-read-dsl` to retrieve node structure and referenced data, call `get_screenshot(guid)` for visual context, and generate code from both sources. Continue fallback output through the same resource, cleanup, and verification workflow.
+2. **Call `design_to_code`.** Finish the decision above first. For supported frameworks, set the matching `clientFrameworks`; for unsupported frameworks, set `html` first and convert by following the HTML bridge rules. When the user asks for states, interactions, or variants, read component-set variants with the `eval_script` recipe DT2 in `references/eval-script-recipes.md`; the retired `get_variants` tool is not available. Show eligibility-gate failures as-is per the previous section. For other failures or unusable output, record the reason, use `pixso-read-dsl` to retrieve node structure and referenced data, call `get_screenshot(guid)` for visual context, and generate code from both sources. Continue fallback output through the same resource, cleanup, and verification workflow.
 3. **Identify the response shape and build a page manifest.** Select the Desktop or Remote branch using the resource-handling reference, then track `guid`, output file, and status for every generated page / code entry. Metadata-only fonts or deferred layers in a Remote response do not indicate code-generation failure and must not trigger a DSL fallback.
 4. **Process every output file.** Each file must complete: save -> resource handling -> `get_screenshot(guid)` -> Phase A cleanup -> Phase B cleanup -> verification.
 5. **Fix necessary integration issues.** Fix asset paths, invalid code, or project-entry issues without rewriting or redesigning.

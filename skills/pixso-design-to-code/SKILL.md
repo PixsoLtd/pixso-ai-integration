@@ -1,8 +1,6 @@
 ---
 name: pixso-design-to-code
 description: "Default to Pixso get_design_context to turn design nodes, pages, components, or URLs into runnable code in the requested language or project stack, fully converting components, instances, variables, local styles, and assets, and performing visual verification. Use the preserved legacy workflow only when this tool is unavailable."
-references:
-  - ./references/refine-tags.md
 ---
 
 # Pixso Design to Code
@@ -37,6 +35,6 @@ Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` onc
 - After all implementation batches, you MUST use available target runtime/preview and screenshot capabilities to open and capture the actual requested output at the design dimensions. Visually compare layout, text alignment, spacing, overflow, and assets with the supplied design image. Fix differences from the reference and recheck affected views after edits.
 - You MUST verify that EVERY visible static asset has a non-empty local file and the correct design slot/layers, callsite, and effective rendered geometry. Fix EVERY in-scope mismatch before delivery. Any unauthorized substitution, misbinding, or distortion is a verification failure.
 - Missing fonts and differences caused by their fallbacks are exempt, but you MUST disclose missing fonts and the actual fallbacks. If preview/screenshot capabilities are unavailable, report "visual verification not performed"; do not treat a successful build as visual verification.
-- Optional refinement: only when the user explicitly selects one or more refinement tags (A-E), call `refine_generated_code({ refinementTags })` and follow [references/refine-tags.md](references/refine-tags.md). Do not refine by default.
+- The optional refinement tool `refine_generated_code` belongs to the legacy `design_to_code` workflow only; do not call it in this default workflow. Its retirement is pending a product decision.
 
 Run checks/builds appropriate to the target and inspect output source for temporary asset URLs. Deliver entry paths, run commands, actual check results, target completion, and unfinished items. Stop temporary processes started for this task and confirm they have exited; preserve existing user services.

@@ -21,7 +21,7 @@ The external Pixso MCP surface is fifteen discoverable tools on Desktop, VS Code
 - `get_screenshot` — single-node visual verification.
 - `get_design_context` — default design-to-code entry point; owned by `pixso-design-to-code`.
 - `get_metadata` — explicit sparse structure inspection; owned by `pixso-read-dsl` and `pixso-design-to-code`.
-- `refine_generated_code` — optional code refinement on explicit user-selected tags; owned by `pixso-design-to-code`.
+- `refine_generated_code` — optional refinement for legacy `design_to_code` output on explicit user-selected tags; not used by the default `get_design_context` flow; owned by `pixso-design-to-code`.
 - `get_prototype_context`, `apply_prototype_interactions` — prototype interaction reads/writes; owned by `pixso-prototype-interactions`.
 - `read_component_config_data` — current-file component-family data for component parser config; owned by `pixso-component-config`, not a general design read tool.
 - `code_to_design` — owned by `pixso-code-to-design`.
@@ -426,5 +426,5 @@ Every `apply_design()` DSL call must first complete the "DSL Preflight (blocking
 - [references/design-specification.md](references/design-specification.md) — spec/design-system drafts.
 - [references/style-guides.md](references/style-guides.md) and [references/style-guides/](references/style-guides/) — retired style-guide tool content.
 - [references/guidelines.md](references/guidelines.md) and [references/guidelines/](references/guidelines/) — retired guidelines tool content.
-- [../pixso-design-to-code/references/refine-tags.md](../pixso-design-to-code/references/refine-tags.md) — optional code-refinement tag guides; owned by the design-to-code skill.
+- [../pixso-design-to-code/references/refine-tags.md](../pixso-design-to-code/references/refine-tags.md) — optional code-refinement tag guides for the legacy `design_to_code` workflow; owned by the design-to-code skill.
 - [references/mcp-guides.md](references/mcp-guides.md) — static copy of the `pixso://guides/*` MCP resource guides.
