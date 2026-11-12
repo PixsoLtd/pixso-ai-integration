@@ -12,7 +12,7 @@ Use this skill when the user wants to import, paste, capture, push, or convert H
 
 ## Tool Surface
 
-The external Pixso MCP surface has fifteen discoverable tools: `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `refine_generated_code`, `get_prototype_context`, and `apply_prototype_interactions`; `design_to_code` remains as a hidden compatibility tool callable by name. Remote MCP exposes the same discoverable set. This skill calls `code_to_design` (and `get_screenshot` for optional visual verification); the retired helper tools of the pre-consolidation surface do not exist, so never call them and never claim you called them.
+The external Pixso MCP surface has fourteen discoverable tools: `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `get_prototype_context`, and `apply_prototype_interactions`. Remote MCP exposes the same discoverable set. This skill calls `code_to_design` (and `get_screenshot` for optional visual verification); the retired helper tools of the pre-consolidation surface do not exist, so never call them and never claim you called them.
 
 ## Session Handshake (blocking, before the first call)
 

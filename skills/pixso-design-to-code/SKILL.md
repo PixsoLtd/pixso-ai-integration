@@ -1,13 +1,13 @@
 ---
 name: pixso-design-to-code
-description: "Default to Pixso get_design_context to turn design nodes, pages, components, or URLs into runnable code in the requested language or project stack, fully converting components, instances, variables, local styles, and assets, and performing visual verification. Use the preserved legacy workflow only when this tool is unavailable."
+description: "Default to Pixso get_design_context to turn design nodes, pages, components, or URLs into runnable code in the requested language or project stack, fully converting components, instances, variables, local styles, and assets, and performing visual verification. Fall back to pixso-read-dsl plus get_screenshot only when get_design_context is genuinely unavailable or returns an unusable result."
 ---
 
 # Pixso Design to Code
 
 ## Workflow selection
 
-Use the `get_design_context` workflow below by default. Check the current connection's tool definitions first. Only if this tool is absent, or a call explicitly reports that the tool is unregistered, returns `Method not found`, or says the tool is not implemented, read the [legacy workflow](legacy-design-to-code.md) and follow only that workflow and its referenced files. Node conversion failures, permission errors, and asset download failures do not trigger this switch. Do not preload legacy files for the default workflow.
+Use the `get_design_context` workflow below; it is the only design-to-code entry point. Check the current connection's tool definitions first. Only if this tool is absent, is reported as unregistered or not implemented, returns `Method not found`, or returns an unusable result, fall back to `pixso-read-dsl` and combine node DSL with `get_screenshot` visual context to generate and verify the code. Node conversion failures, permission errors, and asset download failures do not trigger this fallback; report them instead.
 
 Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` once and keep the returned version and schema for the session. Remote MCP runs in a sandboxed headless browser and exposes the same handshake tool, but does not enforce the handshake gate.
 
@@ -35,6 +35,5 @@ Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` onc
 - After all implementation batches, you MUST use available target runtime/preview and screenshot capabilities to open and capture the actual requested output at the design dimensions. Visually compare layout, text alignment, spacing, overflow, and assets with the supplied design image. Fix differences from the reference and recheck affected views after edits.
 - You MUST verify that EVERY visible static asset has a non-empty local file and the correct design slot/layers, callsite, and effective rendered geometry. Fix EVERY in-scope mismatch before delivery. Any unauthorized substitution, misbinding, or distortion is a verification failure.
 - Missing fonts and differences caused by their fallbacks are exempt, but you MUST disclose missing fonts and the actual fallbacks. If preview/screenshot capabilities are unavailable, report "visual verification not performed"; do not treat a successful build as visual verification.
-- The optional refinement tool `refine_generated_code` belongs to the legacy `design_to_code` workflow only; do not call it in this default workflow. Its retirement is pending a product decision.
 
 Run checks/builds appropriate to the target and inspect output source for temporary asset URLs. Deliver entry paths, run commands, actual check results, target completion, and unfinished items. Stop temporary processes started for this task and confirm they have exited; preserve existing user services.

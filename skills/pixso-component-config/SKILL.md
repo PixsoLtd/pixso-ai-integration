@@ -15,7 +15,7 @@ Use this skill to generate Pixso Design-to-Code component parser config JSON. Th
 
 ## Tool Surface
 
-The external Pixso MCP surface has fifteen discoverable tools: `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `refine_generated_code`, `get_prototype_context`, and `apply_prototype_interactions`; `design_to_code` remains as a hidden compatibility tool callable by name. Remote MCP exposes the same discoverable set.
+The external Pixso MCP surface has fourteen discoverable tools: `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `get_prototype_context`, and `apply_prototype_interactions`. Remote MCP exposes the same discoverable set.
 
 This skill generates component parser config from `read_component_config_data`, the current-file component-family interface, and reads supporting node structure with `get_node_dsl` and `query_nodes`. The tool `read_components` is **retired** together with the other retired read/write helpers of the pre-consolidation surface: it does not exist, so never call it and never claim you called it. `read_component_config_data` is retained because its families come from the host DSL/D2C pipeline (`componentNormName`/`aliasName`/`propDefMap`/`attr`/`subLayers`); `eval_script` can only approximate that data, so the eval-script component inventory is the fallback path described in [references/eval-script-recipes.md](references/eval-script-recipes.md).
 
@@ -134,7 +134,7 @@ Read the bundled references as needed:
 
 ## Code-generation handoff
 
-When entered from the code-generation flow, still generate JSON with this skill; skip the first-action gate if the user already named a target library. If the user gave a path, write there; if the code-generation flow needs a file on disk, write `.pixso/component-parsers.json` (create the directory if needed). If `.pixso/config.json` already sets `componentParsers`, write to that path. If code still needs to be generated, hand the JSON to `pixso-design-to-code`, continue its selected default or legacy workflow, and pass the JSON as the `componentParsers` object to the corresponding code-generation tool.
+When entered from the code-generation flow, still generate JSON with this skill; skip the first-action gate if the user already named a target library. If the user gave a path, write there; if the code-generation flow needs a file on disk, write `.pixso/component-parsers.json` (create the directory if needed). If `.pixso/config.json` already sets `componentParsers`, write to that path. If code still needs to be generated, hand the JSON to `pixso-design-to-code`, follow its `get_design_context` workflow, and pass the JSON as the `componentParsers` object to the code-generation call.
 
 ## Component Family Normalization
 

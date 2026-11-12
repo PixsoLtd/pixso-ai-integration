@@ -1,6 +1,6 @@
 ---
 name: pixso-read-dsl
-description: Use Pixso desktop MCP get_node_dsl to inspect compact DSL, detach and expand instances when explicitly requested, recursively resolve variable, style, component, and asset references through eval_script recipes, retrieve complete node semantics or explicitly scoped full data, and fall back to DSL plus screenshots when design_to_code fails or returns unusable output within the selected legacy code-generation workflow.
+description: Use Pixso desktop MCP get_node_dsl to inspect compact DSL, detach and expand instances when explicitly requested, recursively resolve variable, style, component, and asset references through eval_script recipes, retrieve complete node semantics or explicitly scoped full data, and serve as the code-generation fallback (DSL plus screenshots) only when get_design_context is genuinely unavailable or returns an unusable result.
 disable-model-invocation: false
 references:
   - ./references/compact-dsl.md
@@ -10,7 +10,7 @@ references:
 
 # Pixso Read DSL
 
-Use this skill to retrieve or explain node DSL, inspect variables/styles/components/assets used by a node, trace instances to their definitions, retrieve a clearly scoped full dataset, export assets from DSL references, or fall back from failed code generation.
+Use this skill to retrieve or explain node DSL, inspect variables/styles/components/assets used by a node, trace instances to their definitions, retrieve a clearly scoped full dataset, export assets from DSL references, or serve as the code-generation fallback when `get_design_context` is unavailable or unusable.
 
 This skill targets the Pixso desktop MCP registered in the current runtime. The desktop client operates on the currently open file. Its MCP address and incremented port are injected at runtime. Use camelCase parameters; do not use service-MCP parameters such as `file_key`, `variable_ids`, or `style_ids`.
 
@@ -34,14 +34,14 @@ Before the first Pixso MCP tool call in a task, call `get_mcp_server_info()` onc
 
 ## Tool surface
 
-The external Pixso MCP surface has fifteen discoverable tools on Desktop, VS Code, and Remote, plus the hidden `design_to_code` compatibility tool callable by name. This skill uses the following tools plus the one-time handshake:
+The external Pixso MCP surface has fourteen discoverable tools on Desktop, VS Code, and Remote. This skill uses the following tools plus the one-time handshake:
 
 - `get_mcp_server_info` — one-time session handshake.
 - `get_node_dsl` — compact / complete / detached DSL for a node.
 - `query_nodes` — resolve concrete components and variants from known ids.
 - `eval_script` — Plugin API reads that replace the retired read tools.
 - `get_export_image` — export nodes referenced by the DSL.
-- `get_screenshot` — visual context for the code-generation fallback.
+- `get_screenshot` — visual context for the code-generation fallback when `get_design_context` is unavailable or unusable.
 - `fetch_context` — current file, page, and selection context when no GUID exists.
 
 The MCP tools `read_components`, `read_styles`, `write_styles`, `read_variables`, `write_variables`, `read_comments`, `check_layout`, `get_top_level_frames`, `load_guidelines`, `list_style_tags`, `query_all_unique_props`, `replace_props`, `get_style_guide`, `take_screenshot`, `get_variants`, `get_variable_sets`, `get_variables`, `get_local_styles`, `get_remote_styles`, `get_all_components`, `create_instance`, `set_bound_variables`, `set_fill_style`, `set_stroke_style`, `set_text_style`, and `set_grid_style` are **retired**. Never call them and never claim you called them; use the recipes instead. (`read_component_config_data` remains available but is owned by `pixso-component-config`; this skill does not need it.)
@@ -57,9 +57,9 @@ Use this skill when the user:
 - asks for complete data, full data, or a complete component structure;
 - asks to export SVG or images based on DSL;
 - asks about differences between compact and legacy DSL; or
-- needs a code-generation fallback because `design_to_code` failed or returned unusable output within the selected legacy workflow.
+- needs a code-generation fallback because `get_design_context` is absent, is reported as unregistered or not implemented, returns `Method not found`, or returns an unusable result.
 
-Normal design-to-code work follows the workflow selected by `pixso-design-to-code`, which defaults to `get_design_context`. Code generation enters this skill only after switching to the legacy workflow and encountering a genuine `design_to_code` failure or unusable output. Explicit DSL, reference, or instance detachment/expansion requests may still enter directly. A code-generation fallback must combine node DSL with `get_screenshot` visual context for generation and verification. Compact DSL is not raw Kiwi, decoded JSON, or a full-file snapshot.
+Normal design-to-code work is owned by `pixso-design-to-code`, which uses `get_design_context` as its only entry point. Code generation enters this skill only when `get_design_context` is genuinely unavailable or returns an unusable result. Explicit DSL, reference, or instance detachment/expansion requests may still enter directly. A code-generation fallback must combine node DSL with `get_screenshot` visual context for generation and verification. Node conversion failures, permission errors, and asset download failures do not trigger this fallback; report them instead. Compact DSL is not raw Kiwi, decoded JSON, or a full-file snapshot.
 
 ## Related tools
 
@@ -153,7 +153,7 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 - Do not claim a remote library component's definition was read; it requires an import into the file, which this skill does not perform. Library style values (S3) and variable values (V3) are readable without an import.
 - Do not call a missing field data loss before checking default omission, definition inheritance, node applicability, and override rules.
 - Do not infer response origin from a tool name; inspect response structure, IDs, and unresolved sets.
-- Follow the workflow selected by `pixso-design-to-code` for ordinary code generation. Use this skill as a code-generation fallback only after a genuine `design_to_code` failure or unusable result within its legacy workflow; explicit DSL/reference inspection or instance detachment/expansion requests remain supported.
+- Follow `pixso-design-to-code` for ordinary code generation: `get_design_context` is the only entry point. Use this skill as a code-generation fallback only when `get_design_context` is absent, is reported as unregistered or not implemented, returns `Method not found`, or returns an unusable result; explicit DSL/reference inspection or instance detachment/expansion requests remain supported.
 
 ## Failure handling
 
@@ -176,4 +176,4 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 - Style ids were resolved through the recipe, read from a subscribed library through S3 when local resolution failed, or reported as unresolved; library style/variable values were read without an import.
 - Requested real assets were exported and saved, or failures were reported.
 - Every unresolved reference was listed without guessed values.
-- For a code-generation fallback, the `design_to_code` failure/unusable result was recorded, DSL and screenshot context were used, and the fallback output continued through normal cleanup and verification.
+- For a code-generation fallback, the `get_design_context` unavailability or unusable result was recorded, DSL and screenshot context were used, and the fallback output continued through normal cleanup and verification.

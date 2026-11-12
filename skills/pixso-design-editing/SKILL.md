@@ -9,7 +9,7 @@ metadata:
 
 ## Tool Routing
 
-The external Pixso MCP surface is fifteen discoverable tools on Desktop, VS Code, and Remote (Remote runs in a sandboxed headless browser): `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `refine_generated_code`, `get_prototype_context`, and `apply_prototype_interactions`. `design_to_code` is a hidden compatibility tool for existing direct callers: callable by name, not listed in `tools/list`. Use only these, and use them through the routing below; do not delegate to another high-level design workflow:
+The external Pixso MCP surface has fourteen discoverable tools on Desktop, VS Code, and Remote (Remote runs in a sandboxed headless browser): `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `get_prototype_context`, and `apply_prototype_interactions`. Use only these, and use them through the routing below; do not delegate to another high-level design workflow:
 
 - `get_mcp_server_info` — one-time session handshake; exposed on Desktop, VS Code, and Remote (Remote does not enforce the gate).
 - `fetch_context` — current file/selection context; also refreshes the client token stores used by `apply_design` style and variable tokens.
@@ -21,11 +21,9 @@ The external Pixso MCP surface is fifteen discoverable tools on Desktop, VS Code
 - `get_screenshot` — single-node visual verification.
 - `get_design_context` — default design-to-code entry point; owned by `pixso-design-to-code`.
 - `get_metadata` — explicit sparse structure inspection; owned by `pixso-read-dsl` and `pixso-design-to-code`.
-- `refine_generated_code` — optional refinement for legacy `design_to_code` output on explicit user-selected tags; not used by the default `get_design_context` flow; owned by `pixso-design-to-code`.
 - `get_prototype_context`, `apply_prototype_interactions` — prototype interaction reads/writes; owned by `pixso-prototype-interactions`.
 - `read_component_config_data` — current-file component-family data for component parser config; owned by `pixso-component-config`, not a general design read tool.
 - `code_to_design` — owned by `pixso-code-to-design`.
-- `design_to_code` — hidden compatibility tool for existing direct callers only; do not select it for new code-generation requests.
 
 The MCP tools `read_components`, `read_styles`, `write_styles`, `read_variables`, `write_variables`, `read_comments`, `check_layout`, `get_top_level_frames`, `load_guidelines`, `list_style_tags`, `query_all_unique_props`, `replace_props`, `get_style_guide`, `take_screenshot`, `get_variants`, `get_variable_sets`, `get_variables`, `get_local_styles`, `get_remote_styles`, `get_all_components`, `create_instance`, `set_bound_variables`, `set_fill_style`, `set_stroke_style`, `set_text_style`, and `set_grid_style` are **retired**. They do not exist in the current surface: never call them and never claim you called them. Their workflows are replaced by `eval_script`; static guidance content is preserved under `references/`.
 
@@ -426,5 +424,4 @@ Every `apply_design()` DSL call must first complete the "DSL Preflight (blocking
 - [references/design-specification.md](references/design-specification.md) — spec/design-system drafts.
 - [references/style-guides.md](references/style-guides.md) and [references/style-guides/](references/style-guides/) — retired style-guide tool content.
 - [references/guidelines.md](references/guidelines.md) and [references/guidelines/](references/guidelines/) — retired guidelines tool content.
-- [../pixso-design-to-code/references/refine-tags.md](../pixso-design-to-code/references/refine-tags.md) — optional code-refinement tag guides for the legacy `design_to_code` workflow; owned by the design-to-code skill.
 - [references/mcp-guides.md](references/mcp-guides.md) — static copy of the `pixso://guides/*` MCP resource guides.
