@@ -1,5 +1,7 @@
 # Complete Semantics and Full-Data Workflows
 
+The examples below use local schemas. For Remote MCP, add the same `file_key` on every call and map reference-query parameters as described in [SKILL.md](../SKILL.md). Use only tools and modes offered by the current connection. Disclose unsupported complete-tree, detachment, component-inventory, or page-enumeration capabilities instead of copying unregistered calls. Without file-enumeration tools, query nodes supplied by the user or returned by tools and do not claim full-file coverage.
+
 ## Clarify what "full" means
 
 Never interpret "complete" or "full" as permission to traverse the whole file by default.
@@ -20,7 +22,7 @@ Never interpret "complete" or "full" as permission to traverse the whole file by
 | Complete component-set structure | `get_node_dsl({ guid: componentSetId })` |
 | Pages and top-level frames | `eval_script` pages recipe (`pixso.root.children`) |
 | Full-file node DSL | User confirmation, then batched page/top-level-frame queries |
-| Raw Kiwi / decoded JSON | Not provided by desktop MCP |
+| Raw Kiwi / decoded JSON | Not provided by the current DSL tool |
 
 Unfiltered inventory recipes (`getLocalVariablesAsync`, the local style getters,
 `getLocalComponents`, `getLibraryListAsync`) may return large outputs. Call them
@@ -130,7 +132,7 @@ Component DSL may introduce assets absent from the initial node. On every compon
 - `pendingAssets`
 - mappings from asset IDs to containing node IDs
 
-For structural analysis, stop with references. Export and immediately download temporary URLs only when the user requests real files.
+For structural analysis, stop with references. When the user requests files and the connection supports export, follow [Asset export](../SKILL.md#asset-export) to export and download them; otherwise report assets that cannot be delivered.
 
 ## Component lookup choices
 
@@ -172,12 +174,12 @@ Never infer truncation from response byte size. Enter the fallback flow only whe
 
 Ask the user to choose a fallback; never decide automatically:
 
-1. **Compact query.** Call `get_node_dsl({ guid, simplify: true })`, then resolve needed data through `roots/refsIndex` and the reference closure.
-2. **Save complete DSL.** Use the MCP endpoint registered in the current runtime. Through curl or an equivalent raw HTTP client, perform `initialize`, `notifications/initialized`, and `tools/call`, invoke `get_node_dsl({ guid, simplify: false })`, and save the raw response directly to a file.
+1. **Narrow the query.** Query known child nodes in batches, or use `simplify: true` with reference lookups when supported by the schema.
+2. **Save the response.** Use the current connection's actual endpoint and authentication with a raw HTTP client to make the protocol calls and save the supported raw response directly to a file. Pass `simplify: false` only when declared by the schema; do not call remote compact output complete tree-shaped DSL.
 
 When saving complete DSL:
 
-- Never hardcode the MCP port.
+- Never hardcode the MCP address or port. Preserve the file identifier and required authentication for remote calls without writing credentials into the deliverable.
 - For an SSE response, extract the JSON-RPC payload from `data:`.
 - Never inject the complete saved file back into the conversation context.
 - Analyze it with file search, structured JSON queries, and bounded reads.
@@ -185,7 +187,7 @@ When saving complete DSL:
 
 Suggested prompt:
 
-> The IDE/MCP Host truncated the DSL, or you reported incomplete data. Choose either compact DSL with reference lookups or curl-based complete DSL saved for file-based analysis.
+> The IDE/MCP Host truncated the DSL, or you reported incomplete data. Choose either a narrower query supported by the current tool or a response saved through a raw HTTP client for file-based analysis.
 
 ## Standard analysis result
 

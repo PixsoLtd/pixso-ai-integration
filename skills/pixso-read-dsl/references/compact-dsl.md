@@ -2,6 +2,8 @@
 
 ## Top-level structure
 
+The call examples below use local schemas. Follow the connection rules in [SKILL.md](../SKILL.md) for remote file identifiers, parameter mappings, optional modes, and tool availability. Do not copy calls to unavailable tools or options. This document interprets actual compact DSL output only.
+
 This document describes the compact DSL returned by `get_node_dsl({ guid, simplify: true })`, with these core fields:
 
 `simplify` defaults to `true`, and `isDetachInstance` defaults to `false`. When the user explicitly requests the complete tree-shaped DSL for a node in one response, use `get_node_dsl({ guid, simplify: false, isDetachInstance: false })`. Complete tree-shaped DSL is not raw Kiwi or decoded JSON; do not apply this document's `roots/refsIndex` shape assumptions to a `simplify: false` response.
@@ -188,4 +190,6 @@ get_export_image({
 4. Pass that node ID and the `exportSettings` shape above to `get_export_image`.
 
 Add vectors/assets discovered through component closure to the same pending sets. Export files only when needed; keep references for structural analysis.
+
+Follow [Asset export](../SKILL.md#asset-export) for text-URL downloads, extensionless signed URLs, and expiry renewal. Do not infer file types from asset hashes or URL basenames.
 

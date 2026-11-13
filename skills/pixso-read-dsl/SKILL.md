@@ -12,7 +12,7 @@ references:
 
 Use this skill to retrieve or explain node DSL, inspect variables/styles/components/assets used by a node, trace instances to their definitions, retrieve a clearly scoped full dataset, export assets from DSL references, or serve as the code-generation fallback when `get_design_context` is unavailable or unusable.
 
-This skill targets the Pixso desktop MCP registered in the current runtime. The desktop client operates on the currently open file. Its MCP address and incremented port are injected at runtime. Use camelCase parameters; do not use service-MCP parameters such as `file_key`, `variable_ids`, or `style_ids`.
+This skill supports local and Remote MCP. Call only tools offered by the current connection and follow their schemas; never hardcode an address or port. Local MCP operates on the open file. For Remote MCP, pass `file_key` from the design URL path or user input on every call as required by the schema. Obtain `guid` from `item-id` or an explicit node ID; do not substitute `page-id` or assume a current selection. Optional parameters in the examples below apply only when declared by the schema. Add the same `file_key` to remote examples; do not mechanically convert every parameter to snake_case.
 
 ## Session Handshake (blocking, before the first call)
 
@@ -80,8 +80,6 @@ Normal design-to-code work is owned by `pixso-design-to-code`, which uses `get_d
 7. **Export only when requested.** Keep references for structural analysis. Export real files only when the user needs them.
 8. **Check completion.** Complete the requested scope only when all reference sets stop growing and every unresolved item is reported.
 
-For code-generation fallback, use the same DSL workflow to recover structure and effective properties, call `get_screenshot(guid)` for visual context, generate code from both sources, and continue through the normal resource, cleanup, and verification workflow.
-
 ## Component closure
 
 ```text
@@ -116,7 +114,7 @@ while pendingComponents contains an unvisited ID:
 
 ## Asset export
 
-- `vectorRef` is an exportable node GUID. Export SVG with:
+- `vectorRef` is an exportable node GUID. Export only when the connection offers `get_export_image`, using formats allowed by its schema; Remote MCP also requires `file_key`. SVG example:
 
 ```text
 get_export_image({
@@ -130,7 +128,9 @@ get_export_image({
 
 - `refsIndex.assets` contains image hashes, not node GUIDs. Never pass an asset hash directly to `get_export_image`.
 - To export an image, find the node in `roots` whose `fills[]` contains `type === "asset"` with the matching asset ID, then export that node's `id`.
-- Download temporary URLs immediately with a raw HTTP client; do not use a webpage reader that summarizes response content.
+- Either connection may return a text block containing a temporary download URL rather than image bytes. Extract the first actual `http(s)` download URL from that block, preserve its complete signature, query parameters, and encoding, and download immediately with curl or an equivalent raw HTTP client. Do not use tools that summarize webpages.
+- The URL path may have no extension. Determine the extension from an explicit file extension in the path, then the requested `imageType` (`1=.png`, `2=.jpeg`, `3=.svg`; other formats follow the current schema), then the response Content-Type. Generate a filename that distinguishes the node and export settings and specify the output path explicitly instead of relying on `curl -O`. Use bounded concurrency for batches and reuse identical URLs. Verify HTTP success and a non-empty file, check available Content-Type headers, and reject explicit type conflicts or error pages as assets.
+- Only when an error explicitly identifies an expired signature, call `get_export_image` again with the same file, node, and export settings to obtain a new URL, at most once. An ordinary 403 does not establish expiry; report permission and other errors accurately. This renewal does not authorize rerunning `get_design_context` or re-exporting an entire asset batch. Its `assetDownloads` must be saved using delivered `fileName` values. Do not retain temporary URLs in delivered code.
 
 ## Analysis output format
 
@@ -157,8 +157,8 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 
 ## Failure handling
 
-- If MCP is unavailable, ask the user to open the target file in Pixso desktop, enable desktop MCP, and retry.
-- If no usable `item-id`, GUID, or selection exists, request a node-level URL/GUID or confirmation to use current selection.
+- If MCP cannot connect, check the connection and permissions against the actual error. Check the desktop client, open file, and desktop MCP only for local connections; check the relevant service and file access for Remote MCP. Do not always ask the user to open the desktop client.
+- If a required file or node identifier is missing, request it or a node-level URL. Confirm use of the current selection only when supported by local MCP.
 - If a component/reference lookup fails, preserve its ID, continue independent lookups, and report it as unresolved instead of inventing a definition.
 - If `pixso.variables.getLocalVariablesAsync` / `getLocalVariablesAsync` throws right after a file switch (error shaped like `in getLocalVariablesAsync: <number>`), retry the same read once before reporting the failure.
 - If `eval_script` is unavailable or rejects the read, report the limitation; do not replace the read with a guessed definition.
