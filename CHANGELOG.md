@@ -4,6 +4,13 @@
 
 Each plugin release lists the corresponding Pixso version.
 
+## v1.0.18
+
+Pixso: 3.0.10
+
+### Improvements
+- The Read DSL skill now shows how to save exported assets with the correct filename extension when a temporary download URL has none.
+
 ## v1.0.17
 
 Pixso: 3.0.10 (2026-11-12)
