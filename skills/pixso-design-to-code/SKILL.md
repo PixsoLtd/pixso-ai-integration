@@ -1,11 +1,12 @@
 ---
 name: pixso-design-to-code
-description: "Use Pixso MCP `design_to_code` to convert Pixso design nodes, screens, components, or Pixso URLs into target-framework code, save generated files, localize assets, and run safe cleanup without changing visual output."
+description: "Use Pixso MCP `design_to_code` to convert Pixso design nodes, screens, components, or Pixso URLs into target-framework code. D2C+ requires `componentParsers`; ask when none is available. Save generated files, localize assets, and run safe cleanup without changing visual output."
 disable-model-invocation: false
 references:
   - ./references/cleanup.md
   - ./references/html-framework-bridge.md
   - ./references/resource-handling.md
+  - ./references/remote-resource-handling.md
 ---
 
 # Pixso Design to Code
@@ -16,11 +17,11 @@ Use this skill when converting Pixso designs, pages, components, selected nodes,
 
 - Use `design_to_code` for React, Vue, HTML, Flutter, and ArkUI.
 - If the target framework is not supported above, generate HTML with `design_to_code`, then convert it to the target framework by following `references/html-framework-bridge.md`; the converted target-framework output must still continue through cleanup.
-- After generation, follow `references/resource-handling.md` to save files, download image / font assets, and replace temporary URLs. Prefer its recommended cross-platform Node script, `references/resource-fetch.mjs`, for fetching code, downloading assets, and replacing URLs; fall back to its manual strategy only if the script fails.
+- After generation, use `references/resource-handling.md` to select the resource workflow from the actual response shape: keep the existing `resource-fetch.mjs` download workflow for Desktop URL responses; for Remote inline code + `resourceManifest` responses, follow `references/remote-resource-handling.md` to save code, process images, export layers on demand, and record font requirements without using the Desktop download script.
 - Use `get_screenshot` after generation to understand visual context for safe cleanup.
 - Follow `references/cleanup.md` for class semanticization, DOM / CSS paired replacement, unused `id` cleanup, and cleanup audit.
 - Use `refine_generated_code` only when the user explicitly asks for responsive layout, CSS variables, Tailwind, DRY extraction, or project design-system alignment.
-- Keep `design_to_code` as the default entry point. Enter `pixso-read-dsl` directly for explicit DSL/reference/full-data requests. If `design_to_code` genuinely fails or returns output that cannot be used, fall back to `pixso-read-dsl` and combine node DSL with `get_screenshot` visual context for code generation and verification.
+- Keep `design_to_code` as the default entry point. Enter `pixso-read-dsl` directly for explicit DSL/reference/full-data requests. If `design_to_code` genuinely fails or returns output that cannot be used (except eligibility-gate failures), fall back to `pixso-read-dsl` and combine node DSL with `get_screenshot` visual context for code generation and verification.
 - Compact DSL is not raw Kiwi, decoded JSON, or a complete design-file snapshot. Do not treat it as a full raw input to the code-generation pipeline.
 
 ## Input rules
@@ -34,11 +35,19 @@ Use this skill when converting Pixso designs, pages, components, selected nodes,
 - If the target framework is unclear, infer it from the project; if uncertain, ask or default to HTML and explain.
 - Do not pass unsupported framework names to `clientFrameworks`; use the HTML bridge instead.
 
+## D2C / D2C+ decision
+
+Before calling `design_to_code`:
+
+1. Explicit normal D2C: omit `componentParsers`.
+2. Explicit D2C+ or unspecified: use the framework already inferred. If it is not vue/react/flutter, use normal D2C; if the user explicitly asked for D2C+, stop and say it only supports vue/react/flutter. For vue/react/flutter, look up parsers in this order: a user-attached json → `.pixso/config.json` `componentParsers` (relative to `.pixso/`) → `.pixso/component-parsers.json`. If found, pass it as `componentParsers`. If not, ask first: (1) normal D2C, default HTML; (2) generate config first (enter `pixso-component-config`, then immediately call `design_to_code` with the new parsers).
+3. If the MCP error contains `enterprise`, `seat`, or `clientFrameworks`, show that reason as-is and do not hand-write the page. Other failures still fall back to `pixso-read-dsl`.
+
 ## Required workflow
 
 1. **Confirm target and framework.** Determine GUIDs from URLs / selection and decide whether the target is `react`, `vue`, `html`, `flutter`, or `arkui`.
-2. **Call `design_to_code`.** For supported frameworks, set the matching `clientFrameworks`; for unsupported frameworks, set `html` first and convert by following the HTML bridge rules. Use `get_variants` first only when the user asks for states, interactions, or variants. If the call genuinely fails or its result cannot be used, record the reason, use `pixso-read-dsl` to retrieve node structure and referenced data, call `get_screenshot(guid)` for visual context, and generate code from both sources. Continue fallback output through the same resource, cleanup, and verification workflow.
-3. **Build a page manifest.** For every generated page / code entry, track `guid`, output file, and status.
+2. **Call `design_to_code`.** Finish the decision above first. For supported frameworks, set the matching `clientFrameworks`; for unsupported frameworks, set `html` first and convert by following the HTML bridge rules. Use `get_variants` first only when the user asks for states, interactions, or variants. Show eligibility-gate failures as-is per the previous section. For other failures or unusable output, record the reason, use `pixso-read-dsl` to retrieve node structure and referenced data, call `get_screenshot(guid)` for visual context, and generate code from both sources. Continue fallback output through the same resource, cleanup, and verification workflow.
+3. **Identify the response shape and build a page manifest.** Select the Desktop or Remote branch using the resource-handling reference, then track `guid`, output file, and status for every generated page / code entry. Metadata-only fonts or deferred layers in a Remote response do not indicate code-generation failure and must not trigger a DSL fallback.
 4. **Process every output file.** Each file must complete: save -> resource handling -> `get_screenshot(guid)` -> Phase A cleanup -> Phase B cleanup -> verification.
 5. **Fix necessary integration issues.** Fix asset paths, invalid code, or project-entry issues without rewriting or redesigning.
 6. **Refine only on request.** Do not apply optional refinement when the user did not ask for it.
@@ -55,7 +64,8 @@ When there are multiple GUIDs or multiple generated code entries:
 
 ## Hard gates - forbidden shortcuts
 
-- **Forbidden:** using `get_node_dsl` for ordinary code generation before actually calling `design_to_code` or confirming that its result is unusable. Explicit DSL/reference requests are exempt; a post-failure code-generation fallback must enter `pixso-read-dsl`.
+- **Forbidden:** calling `design_to_code` for vue/react/flutter when the user asked for D2C+ or did not specify, if there is no `componentParsers` and the user has not been asked to choose.
+- **Forbidden:** using `get_node_dsl` for ordinary code generation before actually calling `design_to_code` or confirming that its result is unusable. Explicit DSL/reference requests are exempt; a post-failure code-generation fallback must enter `pixso-read-dsl` (except eligibility-gate failures).
 - **Forbidden:** passing unsupported framework names to `clientFrameworks`.
 - **Forbidden:** skipping `references/html-framework-bridge.md` during HTML bridge work, or using the bridge as an excuse to redesign, refactor, or abstract components.
 - **Forbidden:** delivering target-framework code immediately after HTML bridge conversion without continuing through resource handling, screenshot context, Phase A cleanup, and Phase B cleanup.
@@ -76,7 +86,7 @@ When there are multiple GUIDs or multiple generated code entries:
 
 - If a Pixso URL lacks `item-id`, request a node-specific URL or confirm current selection.
 - If `design_to_code` fails because a GUID is invalid, re-check the URL `item-id` or current selection.
-- If parameters and GUIDs are correct but `design_to_code` still fails or returns unusable output, use `pixso-read-dsl` to retrieve node DSL and required references, then call `get_screenshot(guid)`. Use DSL for structural/layout constraints and the screenshot for visual verification, and explicitly report that fallback was used.
+- If parameters and GUIDs are correct but `design_to_code` still fails or returns unusable output (except eligibility-gate failures), use `pixso-read-dsl` to retrieve node DSL and required references, then call `get_screenshot(guid)`. Use DSL for structural/layout constraints and the screenshot for visual verification, and explicitly report that fallback was used.
 - If `get_screenshot` fails, continue static cleanup where safe and report that visual context was unavailable.
 - If asset downloads fail, keep reproducible details and list missing assets explicitly.
 - If the generated structure does not fit the project, make the smallest necessary adaptation and report it.
@@ -86,10 +96,10 @@ When there are multiple GUIDs or multiple generated code entries:
 Before final response, confirm:
 
 - target GUIDs / current selection and target framework were identified;
-- `design_to_code` was called with array `guids`; if it failed or returned unusable output, the reason was recorded and `pixso-read-dsl` node DSL, referenced data, and screenshot context were used for fallback generation and verification;
+- `design_to_code` was called with array `guids`; eligibility-gate failures were shown as-is; for other failures or unusable output, the reason was recorded and `pixso-read-dsl` node DSL, referenced data, and screenshot context were used for fallback generation and verification;
 - if the target framework is unsupported by `design_to_code`, HTML bridge conversion was completed 1:1 by following `references/html-framework-bridge.md`, and the converted target-framework output continued through cleanup;
 - all generated files were saved or returned as requested;
-- assets were localized, or missing assets were reported;
+- resources were handled according to the response shape: available assets were localized and failures reported; for metadata-only Remote fonts, requirements were recorded and undelivered font files disclosed, without requiring downloads or claiming localization;
 - each output file got screenshot context or a stated screenshot failure;
 - each output file completed Phase A and Phase B cleanup following `references/cleanup.md`;
 - cleanup audit reports found / removed or replaced / retained counts for temporary URLs, Pixso node-style `id` values, and Pixso node-style classes;

@@ -11,6 +11,8 @@ metadata:
 
 Use Pixso MCP tools such as `eval_script`, `apply_design`, `fetch_context`, `query_nodes`, `check_layout`, and `take_screenshot` to inspect and edit the design. Do not delegate to another high-level design workflow.
 
+Use [pixso-prototype-interactions](../pixso-prototype-interactions/SKILL.md) to read, intelligently add, update, or delete prototype interactions. Route interaction-only requests directly to that skill, before the design-planning or ordinary-property workflows below. For combined requests, finish the design first, then follow that skill to read interaction context and apply changes. Do not modify interactions through ordinary property editing or design DSL.
+
 ## Unified Requirements-Planning Gate (blocking)
 
 Assess requirement clarity and complexity before choosing any write tool. This gate takes precedence over every design-generation and write route:
