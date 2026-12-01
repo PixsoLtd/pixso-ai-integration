@@ -4,7 +4,9 @@
 
 This document describes the compact DSL returned by `get_node_dsl({ guid, simplify: true })`, with these core fields:
 
-`simplify` defaults to `true`. When the user explicitly requests the complete tree-shaped DSL for a node in one response, use `get_node_dsl({ guid, simplify: false })`. Complete tree-shaped DSL is not raw Kiwi or decoded JSON; do not apply this document's `roots/refsIndex` shape assumptions to a `simplify: false` response.
+`simplify` defaults to `true`, and `isDetachInstance` defaults to `false`. When the user explicitly requests the complete tree-shaped DSL for a node in one response, use `get_node_dsl({ guid, simplify: false, isDetachInstance: false })`. Complete tree-shaped DSL is not raw Kiwi or decoded JSON; do not apply this document's `roots/refsIndex` shape assumptions to a `simplify: false` response.
+
+When the user explicitly asks to detach instances, expand instance children, or inspect their contents as ordinary nodes, use `get_node_dsl({ guid, isDetachInstance: true })`. This is not compact DSL: detachment takes precedence over `simplify`, expanded instance children appear in `pixTreeNodes`, `pixComponentTreeDslNodes` is expected to be empty, and instance nodes retain `componentName` when available. Detachment does not return every node property. Do not apply this document's `roots/refsIndex` shape assumptions to detached output.
 
 | Field | Purpose |
 |---|---|

@@ -8,6 +8,7 @@ Never interpret "complete" or "full" as permission to traverse the whole file by
 |---|---|
 | Compact semantics and queryable references for the current node | `get_node_dsl({ guid, simplify: true })` plus component/variable/style/asset closure |
 | Complete tree-shaped DSL for one node in one response | `get_node_dsl({ guid, simplify: false })` |
+| Detach and expand instance children for one node | `get_node_dsl({ guid, isDetachInstance: true })`, only for explicit detachment/expansion requests |
 | All variables in the current file | `get_variables({})`, interpreted by variable-set grouping |
 | All variables in one set | `get_variables({ variableSetId })` |
 | All current-file styles | `get_local_styles({})` and `get_remote_styles({})`, deduplicated by ID |
@@ -26,9 +27,11 @@ Unfiltered calls may return large outputs. Call unfiltered component/variable/st
 ### Choose a mode
 
 - Use `get_node_dsl({ guid, simplify: true })` by default. It provides dense `roots/refsIndex` data and resolves components, variables, styles, and assets on demand through the reference closure.
-- When the user explicitly requests all node-tree data in one response, complete tree-shaped DSL, or no follow-up reference queries, use `get_node_dsl({ guid, simplify: false })`.
+- When the user explicitly requests all node-tree data in one response, complete tree-shaped DSL, or no follow-up reference queries, use `get_node_dsl({ guid, simplify: false, isDetachInstance: false })`.
 - A `simplify: false` response is the complete tree-shaped DSL for the requested node, not raw Kiwi, decoded JSON, or a snapshot of the whole design file.
 - `simplify: false` only changes retrieval for the requested node tree. Full-file variables, styles, component inventory, and all-file node traversal still use their scoped tools and workflows below.
+- Only when the user explicitly asks to detach instances, expand instance children, or inspect their contents as ordinary nodes, use `get_node_dsl({ guid, isDetachInstance: true })`. Detachment takes precedence over `simplify`: read expanded instance children from `pixTreeNodes`, expect empty `pixComponentTreeDslNodes`, and retain instance `componentName` when available.
+- `isDetachInstance: true` does not return every node property and does not use the compact `roots/refsIndex` parsing or reference-closure workflow. Do not enable detachment to obtain more properties.
 
 ### 1. Initial node
 
@@ -146,7 +149,7 @@ Suggested prompt:
 
 When the user asks for DSL analysis, organize the result as follows:
 
-1. **Query context:** GUID, `simplify` mode, MCP tool or saved-file source, and whether the host reported truncation.
+1. **Query context:** GUID, `simplify` mode, `isDetachInstance` mode, MCP tool or saved-file source, and whether the host reported truncation.
 2. **Node overview:** `id/type/name`, hierarchy, and major children.
 3. **Layout and sizing:** `box/autoLayout/constraints`, positioning, arrangement, spacing, and sizing behavior.
 4. **Content and visual properties:** text, typography, fills, strokes, effects, radius, opacity, visibility, images, and vectors.
