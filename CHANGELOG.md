@@ -4,6 +4,13 @@
 
 Each plugin release lists the corresponding Pixso version.
 
+## v1.0.16
+
+Pixso: 3.0.9
+
+### New Features
+- Add a prototype interaction skill for local and remote MCP clients, covering intelligent additions, updates, deletion, destination confirmation, and ordered batching. Remote reads follow the source page, and preset easing uses tool-generated curves.
+
 ## v1.0.15
 
 Pixso: 3.0.7

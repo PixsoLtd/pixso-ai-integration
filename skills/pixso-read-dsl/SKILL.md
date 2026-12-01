@@ -1,6 +1,6 @@
 ---
 name: pixso-read-dsl
-description: Use Pixso desktop MCP get_node_dsl to inspect compact DSL, recursively resolve variable, style, component, and asset references, retrieve complete node semantics or explicitly scoped full data, and fall back to DSL plus screenshots when design_to_code fails or returns unusable output.
+description: Use Pixso desktop MCP get_node_dsl to inspect compact DSL, detach and expand instances when explicitly requested, recursively resolve variable, style, component, and asset references, retrieve complete node semantics or explicitly scoped full data, and fall back to DSL plus screenshots when design_to_code fails or returns unusable output.
 disable-model-invocation: false
 references:
   - ./references/compact-dsl.md
@@ -23,6 +23,7 @@ This skill targets the Pixso desktop MCP registered in the current runtime. The 
 Use this skill when the user:
 
 - explicitly asks for `get_node_dsl`, node DSL, or compact DSL;
+- explicitly asks to detach instances, expand instance children, or inspect instance contents as ordinary nodes;
 - asks which variables, styles, components, variants, component sets, vectors, or images a node uses;
 - wants to trace an instance to its component, variant, or component set, or understand instance overrides;
 - asks for complete data, full data, or a complete component structure;
@@ -30,11 +31,11 @@ Use this skill when the user:
 - asks about differences between compact and legacy DSL; or
 - needs a code-generation fallback because `design_to_code` failed or returned output that cannot be used.
 
-Normal design-to-code work must try `design_to_code` first through `pixso-design-to-code`. Enter this skill directly only for explicit DSL/reference requests, or after `design_to_code` genuinely fails or returns unusable output. A code-generation fallback must combine node DSL with `get_screenshot` visual context for generation and verification. Compact DSL is not raw Kiwi, decoded JSON, or a full-file snapshot.
+Normal design-to-code work must try `design_to_code` first through `pixso-design-to-code`. Enter this skill directly only for explicit DSL, reference, or detachment/expansion requests, or after `design_to_code` genuinely fails or returns unusable output. A code-generation fallback must combine node DSL with `get_screenshot` visual context for generation and verification. Compact DSL is not raw Kiwi, decoded JSON, or a full-file snapshot.
 
 ## Related tools
 
-- `get_node_dsl`: use `simplify: true` by default for compact DSL; use `simplify: false` only when the user explicitly wants the complete tree-shaped DSL for the requested node in one response.
+- `get_node_dsl`: use `simplify: true, isDetachInstance: false` by default for compact DSL; use `simplify: false, isDetachInstance: false` only when the user explicitly wants the complete tree-shaped DSL for the requested node in one response. Use `isDetachInstance: true` only when the user asks to detach instances, expand their children, or inspect their contents as ordinary nodes.
 - `get_variables`: query variables by `variableIds`, `variableSetId`, or without a filter.
 - `get_variable_sets`: query variable sets; inspect the actual response shape instead of trusting the tool name alone.
 - `get_local_styles` / `get_remote_styles`: query styles by `styleIds` or without a filter.
@@ -46,11 +47,11 @@ Normal design-to-code work must try `design_to_code` first through `pixso-design
 ## Required workflow
 
 1. **Resolve the node and scope.** Get the GUID from a Pixso URL `item-id`, a user-provided GUID, or current selection. If the user only says "full", clarify the scope using the full-data reference.
-2. **Choose the DSL mode.** By default, call `get_node_dsl({ guid, simplify: true })`, inspect `roots` and `refsIndex`, and continue through the reference closure. When the user explicitly requests all tree-shaped data for the node in one response, call `get_node_dsl({ guid, simplify: false })`; never describe that result as raw Kiwi or decoded JSON.
-3. **Scan recursively.** Traverse the complete object graph under `roots`, including `children` and `override`; never inspect only top-level node fields.
-4. **Collect used references.** Gather components, variables, styles, vectors, and images from property values and `refsIndex`, preserving the property location that gives each reference its meaning.
-5. **Resolve the component closure.** Call `get_node_dsl` for every unvisited `componentRef`, collect newly discovered references, and repeat with a visited set until no new component references appear.
-6. **Resolve variables and styles in batches.** After the component closure stabilizes, batch variable/style calls. Add variable aliases to the pending set until no new aliases appear.
+2. **Choose the DSL mode.** By default, call `get_node_dsl({ guid, simplify: true, isDetachInstance: false })`, inspect `roots` and `refsIndex`, and continue through the reference closure. When the user explicitly requests all tree-shaped data for the node in one response, call `get_node_dsl({ guid, simplify: false, isDetachInstance: false })`. Only for explicit detachment/expansion requests, call `get_node_dsl({ guid, isDetachInstance: true })`. Detachment takes precedence over `simplify`: read expanded instance children from `pixTreeNodes`, expect empty `pixComponentTreeDslNodes`, and retain instance `componentName` when available. Detachment does not return every node property. Never describe any mode as raw Kiwi or decoded JSON.
+3. **Scan recursively.** In compact mode, traverse the complete object graph under `roots`, including `children` and `override`. In detached mode, traverse `pixTreeNodes` and all `childNode` entries. Never inspect only top-level node fields.
+4. **Collect used references.** Only in compact mode, gather components, variables, styles, vectors, and images from property values and `refsIndex`, preserving the property location that gives each reference its meaning. Do not assume detached output has `refsIndex`.
+5. **Resolve the component closure.** For compact reference analysis, call `get_node_dsl` for every unvisited `componentRef`, collect newly discovered references, and repeat with a visited set until no new component references appear. Detached output already expands instance children, so do not apply this closure by default.
+6. **Resolve variables and styles in batches.** After the compact component closure stabilizes, batch variable/style calls. Add variable aliases to the pending set until no new aliases appear. In detached mode, handle only references actually present and resolvable in the returned tree.
 7. **Export only when requested.** Keep references for structural analysis. Export real files only when the user needs them.
 8. **Check completion.** Complete the requested scope only when all reference sets stop growing and every unresolved item is reported.
 
@@ -103,7 +104,7 @@ get_export_image({
 
 ## Analysis output format
 
-When the user asks for DSL analysis, report query context, node overview, layout and sizing, content and visual properties, component relationships, resolved references, and conclusions or exceptions in that order. Query context must state the GUID, `simplify` mode, data source, and whether the IDE/MCP Host reported truncation. Conclusions must list default omissions or inheritance, unresolved IDs, failures, and tools still needed.
+When the user asks for DSL analysis, report query context, node overview, layout and sizing, content and visual properties, component relationships, resolved references, and conclusions or exceptions in that order. Query context must state the GUID, `simplify` mode, `isDetachInstance` mode, data source, and whether the IDE/MCP Host reported truncation. Conclusions must list default omissions or inheritance, unresolved IDs, failures, and tools still needed.
 
 When the user asks only for raw DSL, return or save it without forcing an analysis report. When the user asks about one property, return only the relevant parts.
 
@@ -111,13 +112,14 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 
 - Do not describe compact DSL as a raw file or complete Kiwi data.
 - Do not default to `simplify: false` for compact DSL, reference analysis, or code-generation fallback. Use complete tree-shaped DSL only when the user explicitly requests all node data in one response.
+- Do not enable `isDetachInstance` to obtain more properties. It requires explicit detachment/expansion intent, and its result must not be interpreted through compact `roots/refsIndex` fields.
 - Do not traverse a full file or call unfiltered component, variable, and style tools without explicit scope confirmation.
 - Do not omit `children`, `override`, or references discovered in component DSL.
 - Do not pass `variable:` / `style:` prefixes or `$modeId` suffixes to lookup tools.
 - Do not pass asset hashes as export GUIDs.
 - Do not call a missing field data loss before checking default omission, definition inheritance, node applicability, and override rules.
 - Do not infer response origin from a tool name; inspect IDs, response structure, and `isLocal`.
-- Do not bypass an available `design_to_code` call for ordinary code generation. Use this skill as fallback only after a genuine failure or unusable result, unless the user explicitly requested DSL/reference inspection.
+- Do not bypass an available `design_to_code` call for ordinary code generation. Use this skill as fallback only after a genuine failure or unusable result, unless the user explicitly requested DSL/reference inspection or instance detachment/expansion.
 
 ## Failure handling
 
@@ -130,12 +132,11 @@ When the user asks only for raw DSL, return or save it without forcing an analys
 
 ## Completion checklist
 
-- Initial `roots`, all `children`, and all `override` values were traversed.
-- Every used `componentRef` was queried and the component set stopped growing.
+- Compact mode traversed initial `roots`, all `children`, and all `override` values; detached mode traversed `pixTreeNodes` and all `childNode` entries.
+- Every used `componentRef` in compact reference analysis was queried until the set stabilized; detached mode did not incorrectly apply that closure.
 - Variables, styles, vectors, and assets discovered in component DSL were collected.
 - Every variable ID and alias was queried and the alias set stopped growing.
 - Local/remote style results were merged and deduplicated by ID.
 - Requested real assets were exported and saved, or failures were reported.
 - Every unresolved reference was listed without guessed values.
 - For a code-generation fallback, the `design_to_code` failure/unusable result was recorded, DSL and screenshot context were used, and the fallback output continued through normal cleanup and verification.
-
