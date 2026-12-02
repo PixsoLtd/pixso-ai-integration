@@ -57,6 +57,8 @@ Reads are scoped and run through `fetch_context`, `query_nodes`, `get_node_dsl`,
 
 Never repeat a broad read when a scoped read answers the question, and never call an unfiltered inventory without the user's scope confirmation.
 
+Use [pixso-prototype-interactions](../pixso-prototype-interactions/SKILL.md) to read, intelligently add, update, or delete prototype interactions. Route interaction-only requests directly to that skill, before the design-planning or ordinary-property workflows below. For combined requests, finish the design first, then follow that skill to read interaction context and apply changes. Do not modify interactions through ordinary property editing or design DSL.
+
 ## Unified Requirements-Planning Gate (blocking)
 
 Assess requirement clarity and complexity before choosing any write tool. This gate takes precedence over every design-generation and write route:
