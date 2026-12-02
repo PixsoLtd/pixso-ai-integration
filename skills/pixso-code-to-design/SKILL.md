@@ -79,6 +79,8 @@ Before handling URL input, read [references/url-capture.md](references/url-captu
 
 A successful `code_to_design` call is enough to finish, but do not claim visual parity unless you actually verified screenshots or structure.
 
+When the input is your own HTML and it must sit flush at the target size, set `body { margin: 0; }` explicitly and verify the imported content width/height; default body margins can cause clipping. Do not remove existing margins when importing an existing webpage unchanged.
+
 ## Completion Checklist
 
 Before the final response, verify:
