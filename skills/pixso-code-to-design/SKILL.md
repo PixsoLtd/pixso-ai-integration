@@ -10,6 +10,23 @@ references:
 
 Use this skill when the user wants to import, paste, capture, push, or convert HTML, a web page URL, ZIP bundle, static web artifact, or browser-rendered page into editable Pixso design nodes.
 
+## Tool Surface
+
+The external Pixso MCP surface has fourteen discoverable tools: `get_mcp_server_info`, `get_design_context`, `get_metadata`, `fetch_context`, `query_nodes`, `apply_design`, `eval_script`, `get_node_dsl`, `get_export_image`, `get_screenshot`, `read_component_config_data`, `code_to_design`, `get_prototype_context`, and `apply_prototype_interactions`. Remote MCP exposes the same discoverable set. This skill calls `code_to_design` (and `get_screenshot` for optional visual verification); the retired helper tools of the pre-consolidation surface do not exist, so never call them and never claim you called them.
+
+## Session Handshake (blocking, before the first call)
+
+Before the first Pixso MCP tool call in a task, you MUST call `get_mcp_server_info` once. Check once per session; do not repeat it before every tool call.
+
+1. This skill requires `requires: { "pixso": ">=3.0.10", "mcpSchema": 3 }`. Read `editorVersion` (Pixso version) and `schemaVersion` (tool-contract version, may be absent) from the response.
+2. If `editorVersion` is `v0.0.0`, empty, or unparsable (a development placeholder), skip the version gate, state that the current Pixso version cannot be confirmed, and continue the task.
+3. If `editorVersion` is known and lower than `3.0.10`, tell the user clearly: "Current Pixso editorVersion is X; this skill requires Pixso >= 3.0.10. Upgrade Pixso or use a matching skill version." Do not perform write operations before the user confirms.
+4. If the response contains `schemaVersion` and it is not `3`, tell the user that the skill or the client must be updated, and stop write operations.
+5. If the response has no `schemaVersion`, report "the current client does not declare a tool-contract version", record a warning, and continue. Never block read-only flows for this reason.
+6. The same response may report `deploymentType`, `seat`, `filePermission`, and `skills.recommendedTag`. Use `filePermission` when explaining why writes are rejected, and ignore missing optional fields.
+7. Remote MCP also exposes `get_mcp_server_info` (it runs in a sandboxed headless browser); call it once at session start. Some MCP hosts do not technically enforce the handshake gate, but the mandatory call still applies: if the call is unavailable, state that the handshake information is unavailable, never fabricate a version, and continue.
+8. When a non-info tool call is rejected because the session has not completed the handshake, the client returns a message localized to the client language that consistently asks you to call `get_mcp_server_info` first and then retry (there is no dedicated error code). Call `get_mcp_server_info` in the same session, then retry the original call. Do not open a new session to bypass it.
+
 ## First-Action Gate
 
 Before calling any Pixso MCP tool, confirm the final input is ready: use `htmlStr` for raw or self-contained HTML, and use real ZIP bytes in `htmlBuffer` for URLs or pages with resources. For URL input, first read and follow [references/url-capture.md](references/url-capture.md).
@@ -61,6 +78,8 @@ Before handling URL input, read [references/url-capture.md](references/url-captu
 ## Visual Standard
 
 A successful `code_to_design` call is enough to finish, but do not claim visual parity unless you actually verified screenshots or structure.
+
+When the input is your own HTML and it must sit flush at the target size, set `body { margin: 0; }` explicitly and verify the imported content width/height; default body margins can cause clipping. Do not remove existing margins when importing an existing webpage unchanged.
 
 ## Completion Checklist
 

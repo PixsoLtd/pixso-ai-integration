@@ -1,7 +1,11 @@
 {
     "name":  "pixso",
     "description":  "Pixso AI integration for design-to-code, code-to-design, design editing, assets, variables, styles, components, and visual verification.",
-    "version":  "1.0.16",
+    "version": "1.0.17",
+    "requires":  {
+                     "pixso":  ">=3.0.10",
+                     "mcpSchema":  3
+                 },
     "author":  {
                    "name":  "Pixso"
                },

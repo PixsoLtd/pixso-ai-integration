@@ -9,6 +9,10 @@ metadata:
 
 Use the external MCP tools `get_prototype_context` and `apply_prototype_interactions`, which execute through the Plugin API inside Pixso. Resolve client-specific tool prefixes, supported parameters, and enums from the current tool list. If either tool is unavailable, report the missing capability. Do not bypass it through `eval_script`, direct `reactions` access, or internal `pixso.prototype` methods.
 
+## Session Handshake (blocking, before the first call)
+
+Before the first Pixso MCP tool call in a task, you MUST call `get_mcp_server_info` once and keep the returned version and schema for the session. Check once per session; do not repeat it before every tool call. Some MCP hosts enforce the handshake gate and others do not, but the mandatory-call requirement still applies. If the call is unavailable, state that the handshake information is unavailable, never fabricate a version, and continue with the prototype task.
+
 ## Execution Order
 
 1. If the request also creates or edits a design, follow `pixso-design-editing` for that part and wait for its actual result before starting interactions. An interaction-only request does not create pages, change visual properties, or require design DSL references.

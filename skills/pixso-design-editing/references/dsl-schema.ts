@@ -1,14 +1,15 @@
 /**
  * Pixso AI Smart Editing DSL
  *
- * When read_components() lists reusable component ids, prefer `type: "instance"`
- * (+ `descendants` from `query_nodes`) for standard UI instead of duplicating the same structure.
+ * When the eval_script component inventory (local components or a subscribed library)
+ * lists reusable component ids, prefer `type: "instance"` (+ `descendants` from
+ * `query_nodes`) for standard UI instead of duplicating the same structure.
  */
 
 /** To bind a variable to a property, set the property to the dollar-prefixed name of the variable. `$style/*` is a reserved style resource key, not a variable. */
 export type Variable = string;
 
-/** Shared style semantic key returned by read_styles(), e.g. `$style/Color/Brand`. */
+/** Shared style semantic key, e.g. `$style/Color/Brand`; names come from the session token store refreshed by `fetch_context`. */
 export type SharedStyle = string;
 
 /** Colors can be 8-digit RGBA hex strings (e.g. #AABBCCDD), 6-digit RGB hex strings (e.g. #AABBCC) or 3-digit RGB hex strings (e.g. #ABC which means #AABBCC). */
@@ -334,7 +335,7 @@ export interface RegularTextNode extends TextNodeBase, TextTypography {
 }
 
 export type StyledTextNode = TextNodeBase & {
-  /** Text shared style semantic key. Use `$style/...` exactly as returned by `read_styles()` or `query_nodes()`. Do not combine with regular text properties. */
+  /** Text shared style semantic key. Use `$style/...` for a style name refreshed by `fetch_context` in this session; confirm names with the eval_script token recipe. Do not combine with regular text properties. */
   textStyle: SharedStyle;
 } & {
   [K in keyof TextTypography]?: never;
@@ -348,7 +349,7 @@ export interface RectangleNode extends HasChildNode {
 
 export interface InstanceNode extends BaseNode {
   type: "instance";
-  /** Real component guid. For remote resources, call `query_nodes` with the read_components id first, then use the returned guid. */
+  /** Real component guid. Use the local component inventory recipe (or an imported library component) first, then `query_nodes` to obtain the real guid. */
   ref: string;
   /** Keys = `propDefMap` on the same `component` row. `text`/`boolean` → string/boolean. `instance_swap` → target nested component guid. Omit when unchanged. */
   props?: { [key: string]: string | boolean };
