@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "pixso",
+  "displayName": "Pixso",
+  "version": "1.0.17",
+  "description": "Pixso AI integration for design-to-code, code-to-design, design editing, assets, variables, styles, components, and visual verification.",
+  "logo": "Pixso Icon (Full-color).svg",
+  "suggestedPrompts": [
+    "Use Pixso to convert this selected frame to React code and save all generated assets locally",
+    "Import this web page or HTML into Pixso as editable design nodes",
+    "Refine the selected Pixso frame to improve spacing, hierarchy, and visual consistency"
+  ],
+  "author": {
+    "name": "Pixso",
+    "url": "https://pixso.cn"
+  },
+  "homepage": "https://pixso.cn",
+  "repository": "https://github.com/PixsoLtd/pixso-ai-integration",
+  "license": "Apache-2.0",
+  "keywords": [
+    "pixso",
+    "design",
+    "mcp",
+    "ui",
+    "design-to-code",
+    "code-to-design"
+  ]
+}
