@@ -20,7 +20,7 @@ http://localhost:3667/mcp
    - Gemini CLI
    - Google Antigravity
 
-如果 Pixso MCP 地址不是默认值，需要同步修改本仓库中的 `.mcp.json`；Gemini CLI 用户还需要修改 `gemini-extension.json`；Google Antigravity 用户需要修改 `mcp_config.json`。
+如果 Pixso MCP 地址不是默认值，需要同步修改本仓库中的 `.mcp.json`；Gemini CLI 用户还需要修改 `gemini-extension.json`。Google Antigravity 用户请按下文的配置位置修改 `mcp_config.json`。
 
 ## 获取插件
 
@@ -123,11 +123,11 @@ Antigravity 原生支持通过 `.antigravity-plugin/plugin.json` 与 `mcp_config
 
 ### 安装方式
 
-校验并安装到全局插件目录：
+在克隆的插件仓库根目录运行以下命令。CLI 会把插件复制到 `~/.gemini/config/plugins/pixso/`，供全局使用。
 
 ```bash
-agy plugin validate <repo>
-agy plugin install <repo>
+agy plugin validate .
+agy plugin install .
 ```
 
 也可以直接将仓库复制或链接到以下目录（无需修改其他文件）：
@@ -135,9 +135,16 @@ agy plugin install <repo>
 - **全局生效**：`~/.gemini/config/plugins/pixso`
 - **仅当前项目生效**：`<workspace>/.agents/plugins/pixso`
 
-### 使用远程 MCP（OAuth 2.1）
+### 连接 Pixso MCP
 
-如果希望连接 Pixso 云端远程 MCP 而非本地 Pixso Desktop，可将 `mcp_config.json` 中的 `serverUrl` 改为 `https://pixso.cn/mcp`：
+默认连接 `http://localhost:3667/mcp`。请启动 Pixso Desktop，在打开的设计文件中启用本地 MCP，并保持该文件处于活动页签。若客户端显示的地址不同，请修改实际生效的配置。
+
+如需使用远程 MCP（OAuth 2.1），请按安装方式选择配置文件。
+
+- 安装前，在仓库根目录修改 `mcp_config.json`，然后运行 `agy plugin install .`。
+- 如果已经通过 CLI 安装，请修改仓库里的配置并重新运行安装命令。CLI 会替换全局安装副本。如果使用手动复制或链接安装，请修改实际加载的插件目录下的配置，例如工作区的 `<workspace>/.agents/plugins/pixso/mcp_config.json`。
+
+将 `serverUrl` 改为 `https://pixso.cn/mcp`。
 
 ```json
 {
@@ -149,14 +156,20 @@ agy plugin install <repo>
 }
 ```
 
-保存后在 Antigravity 中打开 **Customizations → Installed → Pixso → MCP**，点击 **Authenticate** 按提示在浏览器完成 Pixso 账号 OAuth 2.1 授权即可使用。
+保存后重新加载 MCP 配置，再完成授权。
+
+- **Antigravity App**：打开 **Customizations → Installed**，在 **MCP Servers** 中找到 Pixso 并点击 **Authenticate**。
+- **Antigravity CLI**：运行 `/mcp`，选择需要授权的 Pixso 服务并选择 **Authenticate**。
+
+按提示在浏览器完成 Pixso 账号授权。客户端提示输入授权码时，将浏览器显示的授权码粘贴回客户端。
 
 ### 更新插件
 
+在克隆的插件仓库根目录运行以下命令。若需要保留自定义连接地址，请在重新安装前确认仓库里的 `mcp_config.json` 仍使用该地址。
+
 ```bash
-cd <repo>
 git pull
-agy plugin install <repo>
+agy plugin install .
 ```
 
 如通过手动拷贝安装，将最新仓库覆盖到对应插件目录后在 Antigravity 中重启 MCP 服务即可。
