@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "pixso": {
+      "serverUrl": "http://localhost:3667/mcp"
+    }
+  }
+}
